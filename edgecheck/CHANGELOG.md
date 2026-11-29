@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
 - Scaffold the `edgecheck` package, pyproject, lint/type/test tooling, and the `edgecheck version` command.
 - Add pydantic models, YAML config loader, accepted-risk baseline and secret redaction.
 - Add bundled Cloudflare IP ranges, IP classification, probe protocols and recording test fakes.
@@ -18,3 +20,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add the scan engine (`select_checks`, `run_scan`, `build_probes`), baseline application, the `scan`/`init`/`checks`/`baseline` commands and the rich terminal report; non-table formats are registered lazily and arrive in a later phase.
 - Add the JSON, Markdown (escaped for GitHub step summaries), SARIF 2.1.0 and self-contained HTML reporters with golden-file tests (`UPDATE_GOLDEN=1` regenerates); `-f json|markdown|sarif|html` now work.
 - Add a multi-stage non-root Dockerfile (python:3.13-slim, uid 10001), a `.dockerignore`, a repo-root CI workflow (lint, test matrix, sdist/wheel and image build), and an example `workflow_dispatch` scan workflow with SARIF upload and a step summary.
+- Add the user-facing documentation: a full README (install, quick start, Cloudflare and NPM setup, checks table, baseline workflow, CI usage, exit codes, ethics and scope), `docs/configuration.md`, the generated `docs/checks.md`, `CONTRIBUTING.md` and `SECURITY.md`.
