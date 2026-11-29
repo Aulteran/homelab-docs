@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Aulteran/homelab-docs/waqt/internal/config"
+	"github.com/Aulteran/homelab-docs/waqt/internal/server"
 )
 
 func TestServeAndShutdown(t *testing.T) {
@@ -124,5 +125,57 @@ func TestHealthURL(t *testing.T) {
 		if got := healthURL(in); got != want {
 			t.Errorf("healthURL(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestNotifierStartsOnlyWhenConfigured(t *testing.T) {
+	meccaEnv(t)
+	load := func(extra map[string]string) *config.Config {
+		cfg, err := config.Load(func(k string) (string, bool) {
+			if v, ok := extra[k]; ok {
+				return v, true
+			}
+			return os.LookupEnv(k)
+		}, func(string) ([]byte, error) { return nil, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	cfg := load(nil)
+	if cfg.NotifyEnabled() || len(buildNotifiers(cfg)) != 0 {
+		t.Fatal("notifications must be disabled without targets")
+	}
+	select {
+	case <-startNotifier(context.Background(), cfg, newService(cfg), server.NewMetrics(), newLogger(cfg, io.Discard)):
+	case <-time.After(time.Second):
+		t.Fatal("disabled notifier should return a closed channel")
+	}
+
+	cfg = load(map[string]string{
+		"WAQT_NTFY_URL":    "https://ntfy.example/topic",
+		"WAQT_WEBHOOK_URL": "https://hooks.example/x",
+	})
+	if !cfg.NotifyEnabled() {
+		t.Fatal("want enabled")
+	}
+	var names []string
+	for _, n := range buildNotifiers(cfg) {
+		names = append(names, n.Name())
+	}
+	if strings.Join(names, ",") != "ntfy,webhook" {
+		t.Fatalf("notifiers %v", names)
+	}
+	var logs bytes.Buffer
+	ctx, cancel := context.WithCancel(context.Background())
+	done := startNotifier(ctx, cfg, newService(cfg), server.NewMetrics(), newLogger(cfg, &logs))
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("notifier did not stop with the context")
+	}
+	if strings.Contains(logs.String(), "ntfy.example") || strings.Contains(logs.String(), "hooks.example") {
+		t.Fatalf("logs leak a URL: %s", logs.String())
 	}
 }

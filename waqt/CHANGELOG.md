@@ -74,3 +74,11 @@ All notable changes to Waqt are documented here. The format follows
   countdown (refetches at zero and every 10 minutes), Hijri and Gregorian dates, semantic prayer table, system
   fonts, light/dark via `prefers-color-scheme` plus a persisted toggle. No CDNs, webfonts or inline scripts; `/`
   is served with a strict `'self'` Content-Security-Policy.
+- `internal/notify`: ntfy (text POST, `Title`/`Tags: mosque`/`Priority` headers, optional Bearer), Discord (webhook
+  JSON, honours a 429 `retry_after` once) and generic webhook (JSON event, optional Bearer) notifiers. Each send has
+  a 10 s timeout and 2 retries (1 s, 3 s) on network errors and 5xx; redirects are never followed, response bodies
+  are read through a size limit, and errors are scrubbed so URLs and tokens never appear in errors or logs.
+- Notification scheduler: triggers for yesterday/today/tomorrow (`prayer time - before`), 90 s grace, dedupe via a
+  persisted `last_fired_at` (`WAQT_STATE_FILE`, atomic temp+rename, mode 0600, written only when something fires;
+  a missing or corrupt file starts fresh), sleeps at most 30 s. `serve` starts it only when a target is
+  configured, on the server's shutdown context, and counts results in `waqt_notifications_total`.

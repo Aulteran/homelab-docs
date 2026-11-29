@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/Aulteran/homelab-docs/waqt/internal/config"
+	"github.com/Aulteran/homelab-docs/waqt/internal/notify"
+	"github.com/Aulteran/homelab-docs/waqt/internal/schedule"
 	"github.com/Aulteran/homelab-docs/waqt/internal/server"
 	"github.com/Aulteran/homelab-docs/waqt/internal/version"
 )
@@ -59,7 +61,6 @@ func serveCmd(args []string, stdout, stderr io.Writer) int {
 func serve(ctx context.Context, cfg *config.Config, logOut io.Writer, ready chan<- net.Addr) error {
 	log := newLogger(cfg, logOut)
 	svc := newService(cfg)
-	// Phase 10 starts the notifier here, sharing this Metrics value.
 	metrics := server.NewMetrics()
 	handler := server.New(server.Deps{Cfg: cfg, Svc: svc, Now: time.Now, Log: log, Metrics: metrics})
 	srv := server.NewHTTPServer(cfg.Listen, handler)
@@ -73,6 +74,18 @@ func serve(ctx context.Context, cfg *config.Config, logOut io.Writer, ready chan
 	if ready != nil {
 		ready <- ln.Addr()
 	}
+
+	// The notifier shares the server's shutdown context and metrics, and
+	// stops when serve returns for any reason.
+	nctx, ncancel := context.WithCancel(ctx)
+	notifierDone := startNotifier(nctx, cfg, svc, metrics, log)
+	defer func() {
+		ncancel()
+		select {
+		case <-notifierDone:
+		case <-time.After(shutdownTimeout):
+		}
+	}()
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
@@ -93,6 +106,53 @@ func serve(ctx context.Context, cfg *config.Config, logOut io.Writer, ready chan
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	return nil
+}
+
+// buildNotifiers creates one notifier per configured target. The returned
+// values hold secrets; never log them.
+func buildNotifiers(cfg *config.Config) []notify.Notifier {
+	client := notify.NewHTTPClient()
+	var ns []notify.Notifier
+	if cfg.NtfyURL != "" {
+		ns = append(ns, notify.NewNtfy(cfg.NtfyURL, cfg.NtfyToken, client))
+	}
+	if cfg.DiscordWebhookURL != "" {
+		ns = append(ns, notify.NewDiscord(cfg.DiscordWebhookURL, client))
+	}
+	if cfg.WebhookURL != "" {
+		ns = append(ns, notify.NewWebhook(cfg.WebhookURL, cfg.WebhookToken, client))
+	}
+	return ns
+}
+
+// startNotifier runs the notification scheduler when at least one target is
+// configured. The returned channel is closed when it has stopped (it is
+// closed immediately when notifications are disabled).
+func startNotifier(ctx context.Context, cfg *config.Config, svc *schedule.Service, m *server.Metrics, log *slog.Logger) <-chan struct{} {
+	done := make(chan struct{})
+	if !cfg.NotifyEnabled() {
+		close(done)
+		return done
+	}
+	ns := buildNotifiers(cfg)
+	names := make([]string, len(ns))
+	for i, n := range ns {
+		names[i] = n.Name()
+	}
+	sched := notify.NewScheduler(svc, ns, notify.SchedulerOptions{
+		Prayers:   cfg.NotifyPrayerSet(),
+		Before:    cfg.NotifyBefore,
+		StatePath: cfg.StateFile,
+		Logger:    log,
+		Metrics:   m,
+		Location:  cfg.LocationName,
+	})
+	log.Info("notifications enabled", "channels", names, "prayers", cfg.NotifyPrayers, "before", cfg.NotifyBefore)
+	go func() {
+		defer close(done)
+		_ = sched.Run(ctx)
+	}()
+	return done
 }
 
 // healthcheckCmd probes /healthz on the configured port and exits 0 when the
