@@ -1,0 +1,147 @@
+{
+  "checks_run": [
+    "BANNER_LEAK",
+    "ORIGIN_EXPOSED",
+    "TLS_EXPIRY"
+  ],
+  "config_path": "edgecheck.yaml",
+  "finished_at": "2026-01-15T00:00:00Z",
+  "hosts": [
+    "app.example.com",
+    "media.example.com",
+    "old.example.com"
+  ],
+  "results": [
+    {
+      "check_id": "ORIGIN_EXPOSED",
+      "detail": null,
+      "findings": [
+        {
+          "baseline_reason": null,
+          "baselined": false,
+          "check_id": "ORIGIN_EXPOSED",
+          "evidence": {
+            "ip": "203.0.113.10",
+            "via": "record"
+          },
+          "fingerprint": "72efeef3d5baa663",
+          "host": "media.example.com",
+          "key": "203.0.113.10",
+          "message": "A record points at home IP 203.0.113.10",
+          "remediation": "Fix it | now",
+          "severity": "critical",
+          "title": "ORIGIN_EXPOSED title"
+        },
+        {
+          "baseline_reason": "Media streaming must bypass the CF proxy",
+          "baselined": true,
+          "check_id": "ORIGIN_EXPOSED",
+          "evidence": {},
+          "fingerprint": "b2016447632d5ade",
+          "host": "media.example.com",
+          "key": "203.0.113.11",
+          "message": "Accepted: bypasses proxy on purpose",
+          "remediation": "Fix it | now",
+          "severity": "high",
+          "title": "ORIGIN_EXPOSED title"
+        }
+      ],
+      "host": "media.example.com",
+      "status": "fail"
+    },
+    {
+      "check_id": "BANNER_LEAK",
+      "detail": null,
+      "findings": [
+        {
+          "baseline_reason": null,
+          "baselined": false,
+          "check_id": "BANNER_LEAK",
+          "evidence": {},
+          "fingerprint": "c867434a855e47f6",
+          "host": "app.example.com",
+          "key": "server",
+          "message": "Server header leaks a version: nginx/1.25.3",
+          "remediation": "Fix it | now",
+          "severity": "low",
+          "title": "BANNER_LEAK title"
+        },
+        {
+          "baseline_reason": null,
+          "baselined": false,
+          "check_id": "SECURITY_HEADERS",
+          "evidence": {},
+          "fingerprint": "9549b3cf3d274841",
+          "host": "app.example.com",
+          "key": "content-security-policy",
+          "message": "No Content-Security-Policy header",
+          "remediation": "Fix it | now",
+          "severity": "info",
+          "title": "SECURITY_HEADERS title"
+        }
+      ],
+      "host": "app.example.com",
+      "status": "fail"
+    },
+    {
+      "check_id": "TLS_EXPIRY",
+      "detail": null,
+      "findings": [],
+      "host": "app.example.com",
+      "status": "pass"
+    },
+    {
+      "check_id": "TLS_LEGACY_PROTOCOL",
+      "detail": "cannot test legacy TLS locally",
+      "findings": [],
+      "host": "app.example.com",
+      "status": "skipped"
+    },
+    {
+      "check_id": "HTTPS_REDIRECT",
+      "detail": "boom | <b>",
+      "findings": [],
+      "host": "app.example.com",
+      "status": "error"
+    },
+    {
+      "check_id": "CUSTOM_CHECK",
+      "detail": null,
+      "findings": [
+        {
+          "baseline_reason": null,
+          "baselined": false,
+          "check_id": "CUSTOM_CHECK",
+          "evidence": {},
+          "fingerprint": "de0f96ce9a9c9bb9",
+          "host": "old.example.com",
+          "key": "",
+          "message": "custom finding",
+          "remediation": "Fix it | now",
+          "severity": "medium",
+          "title": "CUSTOM_CHECK title"
+        }
+      ],
+      "host": "old.example.com",
+      "status": "fail"
+    }
+  ],
+  "started_at": "2026-01-15T00:00:00Z",
+  "summary": {
+    "active": 4,
+    "counts": {
+      "critical": 1,
+      "high": 0,
+      "info": 1,
+      "low": 1,
+      "medium": 1
+    },
+    "hosts": 3,
+    "max_severity": "critical",
+    "suppressed": 1
+  },
+  "tool_version": "0.0.0-test",
+  "warnings": [
+    "baseline entry expired: <b>x</b> | y"
+  ]
+}

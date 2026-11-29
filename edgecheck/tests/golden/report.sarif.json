@@ -1,0 +1,535 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "results": [
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "resource",
+                  "name": "app.example.com"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "edgecheck.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[app.example.com] Server header leaks a version: nginx/1.25.3"
+          },
+          "partialFingerprints": {
+            "edgecheckFingerprint/v1": "c867434a855e47f6"
+          },
+          "properties": {
+            "security-severity": "3.0",
+            "severity": "low"
+          },
+          "ruleId": "BANNER_LEAK",
+          "ruleIndex": 0
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "resource",
+                  "name": "app.example.com"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "edgecheck.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[app.example.com] No Content-Security-Policy header"
+          },
+          "partialFingerprints": {
+            "edgecheckFingerprint/v1": "9549b3cf3d274841"
+          },
+          "properties": {
+            "security-severity": "1.0",
+            "severity": "info"
+          },
+          "ruleId": "SECURITY_HEADERS",
+          "ruleIndex": 11
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "resource",
+                  "name": "media.example.com"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "edgecheck.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[media.example.com] A record points at home IP 203.0.113.10"
+          },
+          "partialFingerprints": {
+            "edgecheckFingerprint/v1": "72efeef3d5baa663"
+          },
+          "properties": {
+            "security-severity": "9.5",
+            "severity": "critical"
+          },
+          "ruleId": "ORIGIN_EXPOSED",
+          "ruleIndex": 8
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "resource",
+                  "name": "media.example.com"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "edgecheck.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[media.example.com] Accepted: bypasses proxy on purpose"
+          },
+          "partialFingerprints": {
+            "edgecheckFingerprint/v1": "b2016447632d5ade"
+          },
+          "properties": {
+            "security-severity": "8.0",
+            "severity": "high"
+          },
+          "ruleId": "ORIGIN_EXPOSED",
+          "ruleIndex": 8,
+          "suppressions": [
+            {
+              "justification": "Media streaming must bypass the CF proxy",
+              "kind": "external"
+            }
+          ]
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "resource",
+                  "name": "old.example.com"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "edgecheck.yaml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[old.example.com] custom finding"
+          },
+          "partialFingerprints": {
+            "edgecheckFingerprint/v1": "de0f96ce9a9c9bb9"
+          },
+          "properties": {
+            "security-severity": "5.5",
+            "severity": "medium"
+          },
+          "ruleId": "CUSTOM_CHECK",
+          "ruleIndex": 1
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/Aulteran/homelab-docs/tree/main/edgecheck",
+          "name": "edgecheck",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "Version banners in Server, X-Powered-By and X-AspNet headers help attackers pick known exploits for the exact software you run."
+              },
+              "help": {
+                "markdown": "**Server version banner disclosed**\n\nRemove or genericize the header (nginx: server_tokens off; proxy_hide_header X-Powered-By; or strip it at the CDN).",
+                "text": "Remove or genericize the header (nginx: server_tokens off; proxy_hide_header X-Powered-By; or strip it at the CDN)."
+              },
+              "id": "BANNER_LEAK",
+              "name": "BANNER_LEAK",
+              "properties": {
+                "security-severity": "3.0",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "Server version banner disclosed"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "custom finding"
+              },
+              "help": {
+                "markdown": "**CUSTOM_CHECK title**\n\nFix it | now",
+                "text": "Fix it | now"
+              },
+              "id": "CUSTOM_CHECK",
+              "name": "CUSTOM_CHECK",
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "CUSTOM_CHECK title"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Plain HTTP that serves content (or redirects nowhere) lets a network attacker read or modify traffic and strip HTTPS from first visits."
+              },
+              "help": {
+                "markdown": "**HTTP does not redirect to HTTPS**\n\nRedirect all HTTP requests to HTTPS with a 301/308 (Cloudflare: Always Use HTTPS; Nginx Proxy Manager: Force SSL).",
+                "text": "Redirect all HTTP requests to HTTPS with a 301/308 (Cloudflare: Always Use HTTPS; Nginx Proxy Manager: Force SSL)."
+              },
+              "id": "HTTPS_REDIRECT",
+              "name": "HTTPS_REDIRECT",
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "HTTP does not redirect to HTTPS"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Management UIs (NPM :81, Proxmox :8006, Portainer :9000/:9443, Docker API :2375) should never be reachable under a public hostname; they are prime targets."
+              },
+              "help": {
+                "markdown": "**Admin interface published through NPM**\n\nRemove the public proxy host and reach the admin interface over a VPN or LAN. If it must stay, attach an NPM access list and restrict by IP.",
+                "text": "Remove the public proxy host and reach the admin interface over a VPN or LAN. If it must stay, attach an NPM access list and restrict by IP."
+              },
+              "id": "NPM_ADMIN_EXPOSED",
+              "name": "NPM_ADMIN_EXPOSED",
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "Admin interface published through NPM"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "For Cloudflare-proxied hosts the public certificate is Cloudflare's edge cert, so an expiring origin certificate in NPM stays invisible until the origin handshake fails."
+              },
+              "help": {
+                "markdown": "**NPM origin certificate expiring soon**\n\nRenew the certificate in Nginx Proxy Manager and verify automatic renewal works.",
+                "text": "Renew the certificate in Nginx Proxy Manager and verify automatic renewal works."
+              },
+              "id": "NPM_CERT_EXPIRY",
+              "name": "NPM_CERT_EXPIRY",
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "NPM origin certificate expiring soon"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "The 'Block Common Exploits' option drops a set of well-known malicious request patterns before they reach the upstream application."
+              },
+              "help": {
+                "markdown": "**NPM 'Block Common Exploits' is off**\n\nEnable 'Block Common Exploits' on the proxy host in Nginx Proxy Manager.",
+                "text": "Enable 'Block Common Exploits' on the proxy host in Nginx Proxy Manager."
+              },
+              "id": "NPM_NO_BLOCK_EXPLOITS",
+              "name": "NPM_NO_BLOCK_EXPLOITS",
+              "properties": {
+                "security-severity": "3.0",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "NPM 'Block Common Exploits' is off"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "Without HSTS, browsers may attempt plain HTTP first and are open to SSL-stripping downgrade attacks on hostile networks."
+              },
+              "help": {
+                "markdown": "**NPM HSTS is not enabled**\n\nEnable 'HSTS Enabled' on the proxy host in Nginx Proxy Manager.",
+                "text": "Enable 'HSTS Enabled' on the proxy host in Nginx Proxy Manager."
+              },
+              "id": "NPM_NO_HSTS",
+              "name": "NPM_NO_HSTS",
+              "properties": {
+                "security-severity": "3.0",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "NPM HSTS is not enabled"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A proxy host without a certificate, or with a certificate but 'Force SSL' off, serves traffic (and cookies) over plain HTTP."
+              },
+              "help": {
+                "markdown": "**NPM proxy host does not force HTTPS**\n\nIn Nginx Proxy Manager, attach a certificate to the proxy host and enable 'Force SSL'.",
+                "text": "In Nginx Proxy Manager, attach a certificate to the proxy host and enable 'Force SSL'."
+              },
+              "id": "NPM_SSL_NOT_FORCED",
+              "name": "NPM_SSL_NOT_FORCED",
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "NPM proxy host does not force HTTPS"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A public, non-Cloudflare IP in DNS lets anyone bypass the proxy (WAF, DDoS protection, hidden origin) and attack or fingerprint the origin directly. If the IP is your home address it also reveals where you live."
+              },
+              "help": {
+                "markdown": "**Origin IP exposed in public DNS**\n\nEnable the orange-cloud proxy in Cloudflare DNS, or route via a tunnel/VPS edge. If the exposure is intentional, add the IP to policy.allowed_public_ips or accept it in the baseline.",
+                "text": "Enable the orange-cloud proxy in Cloudflare DNS, or route via a tunnel/VPS edge. If the exposure is intentional, add the IP to policy.allowed_public_ips or accept it in the baseline."
+              },
+              "id": "ORIGIN_EXPOSED",
+              "name": "ORIGIN_EXPOSED",
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "Origin IP exposed in public DNS"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "RFC1918, CGNAT/Tailscale, loopback and link-local addresses in public DNS leak internal network layout, break access for outside users and are often reused for DNS-rebinding attacks."
+              },
+              "help": {
+                "markdown": "**Private or internal IP published in public DNS**\n\nRemove the record from public DNS and serve internal names from split-horizon or local DNS (or a Tailscale MagicDNS name) instead.",
+                "text": "Remove the record from public DNS and serve internal names from split-horizon or local DNS (or a Tailscale MagicDNS name) instead."
+              },
+              "id": "PRIVATE_IP_PUBLISHED",
+              "name": "PRIVATE_IP_PUBLISHED",
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "Private or internal IP published in public DNS"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Admin and API ports (NPM 81, Docker 2375, Proxmox 8006, Portainer 9000/9443) reachable from the internet are routinely scanned and exploited."
+              },
+              "help": {
+                "markdown": "**Risky management port open on a public IP**\n\nClose the port on the router/firewall (or bind it to LAN/VPN only) and publish services through the Cloudflare proxy or a tunnel instead.",
+                "text": "Close the port on the router/firewall (or bind it to LAN/VPN only) and publish services through the Cloudflare proxy or a tunnel instead."
+              },
+              "id": "RISKY_PORT_OPEN",
+              "name": "RISKY_PORT_OPEN",
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "Risky management port open on a public IP"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "Headers such as HSTS, X-Content-Type-Options, frame protection, Referrer-Policy and CSP harden browsers against downgrade, sniffing, clickjacking and data leaks."
+              },
+              "help": {
+                "markdown": "**Missing or weak HTTP security headers**\n\nAdd the missing headers at the reverse proxy or CDN (e.g. Strict-Transport-Security max-age=31536000, X-Content-Type-Options: nosniff, Referrer-Policy, and a CSP).",
+                "text": "Add the missing headers at the reverse proxy or CDN (e.g. Strict-Transport-Security max-age=31536000, X-Content-Type-Options: nosniff, Referrer-Policy, and a CSP)."
+              },
+              "id": "SECURITY_HEADERS",
+              "name": "SECURITY_HEADERS",
+              "properties": {
+                "security-severity": "3.0",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "Missing or weak HTTP security headers"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "An expired certificate breaks every HTTPS client and trains users to click through warnings. Auto-renewal failures usually show up as a certificate nearing expiry."
+              },
+              "help": {
+                "markdown": "**TLS certificate expiring soon**\n\nRenew the certificate and verify that automatic renewal (ACME client, Cloudflare edge certificate or Nginx Proxy Manager) is working.",
+                "text": "Renew the certificate and verify that automatic renewal (ACME client, Cloudflare edge certificate or Nginx Proxy Manager) is working."
+              },
+              "id": "TLS_EXPIRY",
+              "name": "TLS_EXPIRY",
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "TLS certificate expiring soon"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Certificates that are expired, issued for another name or signed by an untrusted CA fail verification, so clients either refuse to connect or learn to ignore errors."
+              },
+              "help": {
+                "markdown": "**TLS certificate is invalid**\n\nInstall a certificate from a trusted CA that covers the hostname and has not expired.",
+                "text": "Install a certificate from a trusted CA that covers the hostname and has not expired."
+              },
+              "id": "TLS_INVALID",
+              "name": "TLS_INVALID",
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "TLS certificate is invalid"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "TLS 1.0 and 1.1 are deprecated (RFC 8996) and vulnerable to downgrade and cipher attacks. Cloudflare zones default to a minimum of TLS 1.0."
+              },
+              "help": {
+                "markdown": "**Legacy TLS protocol accepted**\n\nSet the minimum TLS version to 1.2 (Cloudflare: SSL/TLS > Edge Certificates > Minimum TLS Version; nginx: ssl_protocols TLSv1.2 TLSv1.3).",
+                "text": "Set the minimum TLS version to 1.2 (Cloudflare: SSL/TLS > Edge Certificates > Minimum TLS Version; nginx: ssl_protocols TLSv1.2 TLSv1.3)."
+              },
+              "id": "TLS_LEGACY_PROTOCOL",
+              "name": "TLS_LEGACY_PROTOCOL",
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              },
+              "shortDescription": {
+                "text": "Legacy TLS protocol accepted"
+              }
+            }
+          ],
+          "version": "0.0.0-test"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

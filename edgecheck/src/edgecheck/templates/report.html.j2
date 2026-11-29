@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="color-scheme" content="light dark">
+<title>edgecheck report</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1b1f24; --muted: #59636e; --card: #f6f8fa; --border: #d1d9e0;
+  --critical: #82071e; --high: #cf222e; --medium: #9a6700; --low: #0969da; --info: #6e7781;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --card: #151b23; --border: #3d444d;
+    --critical: #ff7b72; --high: #f85149; --medium: #d29922; --low: #58a6ff; --info: #9198a1;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 70rem; padding: 1.5rem; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+h2 { margin: 2rem 0 .75rem; font-size: 1.2rem; }
+.meta { color: var(--muted); margin: 0 0 1.25rem; }
+.cards { display: flex; flex-wrap: wrap; gap: .75rem; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: .6rem 1rem; min-width: 7rem; }
+.card .n { display: block; font-size: 1.6rem; font-weight: 600; }
+.badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .75rem;
+  font-weight: 600; letter-spacing: .03em; color: #fff; background: var(--info); }
+.sev-critical { background: var(--critical); } .sev-high { background: var(--high); }
+.sev-medium { background: var(--medium); } .sev-low { background: var(--low); }
+.sev-info { background: var(--info); }
+@media (prefers-color-scheme: dark) { .badge { color: #0d1117; } }
+details { background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  margin: .6rem 0; padding: .4rem .9rem; }
+summary { cursor: pointer; font-weight: 600; padding: .3rem 0; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; margin: .5rem 0; }
+th, td { text-align: left; vertical-align: top; padding: .4rem .5rem;
+  border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; }
+code, .evidence { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .85rem; }
+.evidence { color: var(--muted); margin: .25rem 0 0; }
+.fix { color: var(--muted); }
+.warn { border-left: 4px solid var(--medium); background: var(--card); padding: .4rem .8rem;
+  margin: .4rem 0; overflow-wrap: anywhere; }
+.empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>edgecheck report</h1>
+<p class="meta">
+  Config <code>{{ report.config_path }}</code> &middot;
+  {{ report.hosts | length }} hosts &middot; {{ report.checks_run | length }} checks &middot;
+  started {{ report.started_at.isoformat() }} &middot; edgecheck {{ report.tool_version }}
+</p>
+
+<div class="cards">
+{% for sev in severities %}
+  <div class="card"><span class="n">{{ counts[sev] }}</span>
+    <span class="badge sev-{{ sev.value }}">{{ sev.value | upper }}</span></div>
+{% endfor %}
+  <div class="card"><span class="n">{{ suppressed | length }}</span> suppressed</div>
+</div>
+
+{% if report.warnings %}
+<h2>Warnings</h2>
+{% for w in report.warnings %}
+<div class="warn">{{ w }}</div>
+{% endfor %}
+{% endif %}
+
+<h2>Findings</h2>
+{% if not hosts %}
+<p class="empty">No active findings.</p>
+{% endif %}
+{% for host in hosts %}
+<details open>
+  <summary>{{ host.name }} ({{ host.findings | length }})</summary>
+  <table>
+    <thead><tr><th>Severity</th><th>Check</th><th>Finding</th></tr></thead>
+    <tbody>
+    {% for f in host.findings %}
+    <tr>
+      <td><span class="badge sev-{{ f.severity.value }}">{{ f.severity.value | upper }}</span></td>
+      <td><code>{{ f.check_id }}</code></td>
+      <td>{{ f.message }}
+        {% if f.evidence %}
+        <div class="evidence">
+        {% for k, v in f.evidence | dictsort %}{{ k }}={{ v }}{{ "; " if not loop.last }}{% endfor %}
+        </div>
+        {% endif %}
+        {% if f.remediation %}
+        <div class="fix">Fix: {{ f.remediation }}</div>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endfor %}
+
+{% if suppressed %}
+<h2>Suppressed (accepted risk)</h2>
+<details>
+  <summary>{{ suppressed | length }} suppressed</summary>
+  <table>
+    <thead><tr><th>Host</th><th>Severity</th><th>Check</th><th>Finding</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for f in suppressed %}
+    <tr>
+      <td>{{ f.host }}</td>
+      <td><span class="badge sev-{{ f.severity.value }}">{{ f.severity.value | upper }}</span></td>
+      <td><code>{{ f.check_id }}</code></td>
+      <td>{{ f.message }}</td>
+      <td>{{ f.baseline_reason or "" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+
+{% if problems %}
+<h2>Errors and skipped checks</h2>
+<details>
+  <summary>{{ problems | length }} not completed</summary>
+  <table>
+    <thead><tr><th>Status</th><th>Check</th><th>Host</th><th>Detail</th></tr></thead>
+    <tbody>
+    {% for r in problems %}
+    <tr><td>{{ r.status }}</td><td><code>{{ r.check_id }}</code></td><td>{{ r.host }}</td>
+      <td>{{ r.detail or "" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+</body>
+</html>

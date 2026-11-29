@@ -14,6 +14,7 @@ from edgecheck.collectors.base import CollectorError, CollectorOutput
 from edgecheck.config import STARTER_CONFIG
 from edgecheck.engine import build_probes as real_build_probes
 from edgecheck.redact import clear_secrets
+from edgecheck.reporters import base as reporters_base
 from tests.conftest import make_fake_probes
 
 runner = CliRunner()
@@ -94,7 +95,10 @@ def test_unknown_check_id_exits_2(cfg_file: Path) -> None:
     assert "NOPE" in res.output
 
 
-def test_non_table_formats_not_implemented(cfg_file: Path) -> None:
+def test_unimplemented_or_unknown_format_exits_2(
+    cfg_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(reporters_base.REPORTER_MODULES, "sarif", "edgecheck.reporters.absent")
     res = run("scan", "-c", str(cfg_file), "-f", "sarif")
     assert res.exit_code == 2
     assert "not implemented yet" in res.output

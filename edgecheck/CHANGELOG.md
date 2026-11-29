@@ -16,3 +16,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add the TLS checks (`TLS_EXPIRY`, `TLS_INVALID`, `TLS_LEGACY_PROTOCOL`) and HTTP checks (`HTTPS_REDIRECT`, `SECURITY_HEADERS`, `BANNER_LEAK`), all probe-based.
 - Add the Nginx Proxy Manager checks (`NPM_SSL_NOT_FORCED`, `NPM_NO_BLOCK_EXPLOITS`, `NPM_NO_HSTS`, `NPM_ADMIN_EXPOSED`, `NPM_CERT_EXPIRY`) and the opt-in `RISKY_PORT_OPEN` check with a fixed port list.
 - Add the scan engine (`select_checks`, `run_scan`, `build_probes`), baseline application, the `scan`/`init`/`checks`/`baseline` commands and the rich terminal report; non-table formats are registered lazily and arrive in a later phase.
+- Add the JSON, Markdown (escaped for GitHub step summaries), SARIF 2.1.0 and self-contained HTML reporters with golden-file tests (`UPDATE_GOLDEN=1` regenerates); `-f json|markdown|sarif|html` now work.
