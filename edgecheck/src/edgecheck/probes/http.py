@@ -40,6 +40,10 @@ class HttpxProbe:
         self._client = client
         self._max_redirects = max_redirects
 
+    async def aclose(self) -> None:
+        """Close the underlying httpx client."""
+        await self._client.aclose()
+
     async def fetch(
         self, url: str, *, connect_ip: str | None = None, follow_redirects: bool = False
     ) -> HttpResponseInfo:
