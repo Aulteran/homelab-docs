@@ -42,3 +42,9 @@ All notable changes to Waqt are documented here. The format follows
   echo them, and `Redacted()` shows them as `***set***`.
 - `examples/waqt.example.json` (Mecca, Umm al-Qura, no secrets) and `examples/waqt.env.example`, both loaded
   by the config tests.
+- `internal/schedule`: `Service` wrapping the engine with a mutex-guarded cache (at most 512 days), `Day`,
+  `Range`, `Today`, `Hijri` and `TZ`, plus `Next`/`Previous` over D-1..D+2 (handles Isha after midnight and DST;
+  event times are rounded to the minute; polar days are skipped unless nothing can be computed).
+- `waqt times [-date YYYY-MM-DD] [-json]` prints an aligned table (or JSON) of imsak..midnight, and
+  `waqt check-config` prints the redacted configuration and exits 1 on invalid configuration. Config warnings
+  are logged to stderr.

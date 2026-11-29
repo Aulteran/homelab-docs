@@ -32,7 +32,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	switch name {
-	case "serve", "times", "check-config", "healthcheck":
+	case "times":
+		return timesCmd(args, stdout, stderr)
+	case "check-config":
+		return checkConfigCmd(args, stdout, stderr)
+	case "serve", "healthcheck":
 		return notImplemented(name, args, stderr)
 	case "version":
 		return versionCmd(args, stdout, stderr)
