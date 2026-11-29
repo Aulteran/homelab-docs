@@ -1,0 +1,49 @@
+# edgecheck configuration. See docs/configuration.md for every option.
+version: 1
+
+# Domains you OWN. Only names inside these domains are ever audited.
+domains:
+  - example.com
+
+include: ["example.com", "*.example.com"]
+exclude: ["_*"]
+
+sources:
+  cloudflare:
+    enabled: true
+    token_env: CLOUDFLARE_API_TOKEN   # needs Zone:Zone:Read + Zone:DNS:Read
+    token_file: null
+    zones: []                         # [] = zones matching `domains`
+  npm:
+    enabled: false
+    url_env: NPM_URL
+    identity_env: NPM_IDENTITY
+    secret_env: NPM_SECRET
+    verify_tls: true
+  static:
+    hosts: []
+    # - name: app.example.com
+    #   expect_proxied: true
+    #   records: []
+
+policy:
+  allowed_public_ips: []              # public IPs you intentionally publish
+  home_ips: []                        # your home IP(s): exposure is rated critical
+  home_ips_env: EDGECHECK_HOME_IPS
+
+checks:
+  enabled: [all]
+  disabled: []
+
+thresholds:
+  tls_warn_days: 21
+  tls_fail_days: 7
+
+scan:
+  concurrency: 8
+  per_host: 2
+  timeout: 8.0
+  resolvers: ["1.1.1.1", "9.9.9.9"]   # or ["system"]
+  fail_on: medium                     # info|low|medium|high|critical|never
+
+baseline: .edgecheck-baseline.yaml

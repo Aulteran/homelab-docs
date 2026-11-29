@@ -1,0 +1,29 @@
+# Keep the build context small and free of local state or secrets.
+.git
+.venv
+**/__pycache__
+**/*.py[cod]
+*.egg-info
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+.coverage.*
+htmlcov
+coverage.xml
+build
+dist
+tests
+docs
+Makefile
+CHANGELOG.md
+CONTRIBUTING.md
+SECURITY.md
+
+# Never ship scan output, env files or key material into the image.
+*.sarif
+edgecheck-report.*
+.env
+.env.*
+*.pem
+*.key
