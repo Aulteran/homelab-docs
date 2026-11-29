@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/Aulteran/homelab-docs/waqt/internal/server"
 )
 
 func meccaEnv(t *testing.T) {
@@ -109,5 +111,22 @@ func TestCheckConfigInvalidAndWarnings(t *testing.T) {
 	code, _, errs := runCLI("check-config")
 	if code != 0 || !strings.Contains(errs, "warning") {
 		t.Errorf("warning: code %d, %q", code, errs)
+	}
+}
+
+func TestTimesJSONMatchesServerShape(t *testing.T) {
+	meccaEnv(t)
+	_, out, _ := runCLI("times", "-date", "2026-03-20", "-json")
+	var d server.DayResponse
+	dec := json.NewDecoder(strings.NewReader(out))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&d); err != nil {
+		t.Fatal(err)
+	}
+	if d.Location.Name != "Mecca" || d.Hijri.Formatted != "1 Shawwal 1447 AH" || d.Timings.Isha == "" {
+		t.Errorf("unexpected %+v", d)
+	}
+	if strings.Index(out, `"imsak"`) > strings.Index(out, `"fajr"`) {
+		t.Error("timings should be in prayer order, not alphabetical")
 	}
 }

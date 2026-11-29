@@ -48,3 +48,14 @@ All notable changes to Waqt are documented here. The format follows
 - `waqt times [-date YYYY-MM-DD] [-json]` prints an aligned table (or JSON) of imsak..midnight, and
   `waqt check-config` prints the redacted configuration and exits 1 on invalid configuration. Config warnings
   are logged to stderr.
+- `internal/server`: JSON API (`GET /api/v1/today`, `/times?date=`, `/month?year=&month=`, `/next`), `GET /healthz`
+  and optional `GET /metrics` (Prometheus text 0.0.4: build info, requests by route pattern and code, next prayer
+  timestamp, notification counter). GET/HEAD only (405 otherwise), JSON errors (400/404/405/422), query strings
+  bounded to 256 bytes. Middleware: panic recovery (generic 500, details logged server-side only), metrics, request
+  logging (method, route pattern, status, duration; never the path or query string), `nosniff` and
+  `Referrer-Policy: no-referrer` headers, and CORS on `/api/` only when `WAQT_CORS_ORIGIN` is set.
+- `waqt serve` (default command) runs the server with timeouts (5 s header, 10 s read, 15 s write, 60 s idle,
+  16 KiB headers) and graceful shutdown (10 s) on SIGINT/SIGTERM; `waqt healthcheck` probes `/healthz` with a
+  3 s timeout and exits 0/1 (for the container HEALTHCHECK).
+- `server.DayResponse` is now shared: `waqt times -json` emits the same typed document as the API, with keys in
+  prayer order instead of alphabetical.

@@ -36,8 +36,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return timesCmd(args, stdout, stderr)
 	case "check-config":
 		return checkConfigCmd(args, stdout, stderr)
-	case "serve", "healthcheck":
-		return notImplemented(name, args, stderr)
+	case "serve":
+		return serveCmd(args, stdout, stderr)
+	case "healthcheck":
+		return healthcheckCmd(args, stdout, stderr)
 	case "version":
 		return versionCmd(args, stdout, stderr)
 	case "help", "-h", "--help":
@@ -66,14 +68,6 @@ func noArgs(name string, args []string, stderr io.Writer) (int, bool) {
 		return exitUsage, false
 	}
 	return exitOK, true
-}
-
-func notImplemented(name string, args []string, stderr io.Writer) int {
-	if code, ok := noArgs(name, args, stderr); !ok {
-		return code
-	}
-	fmt.Fprintf(stderr, "waqt %s: not implemented yet\n", name)
-	return exitError
 }
 
 func versionCmd(args []string, stdout, stderr io.Writer) int {

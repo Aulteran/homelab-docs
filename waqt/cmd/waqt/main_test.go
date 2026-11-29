@@ -10,6 +10,10 @@ import (
 )
 
 func TestRun(t *testing.T) {
+	// Empty means unset: make serve fail fast regardless of the host environment.
+	for _, k := range []string{"WAQT_LATITUDE", "WAQT_LONGITUDE", "WAQT_TIMEZONE", "WAQT_CONFIG"} {
+		t.Setenv(k, "")
+	}
 	tests := []struct {
 		name     string
 		args     []string
@@ -24,10 +28,12 @@ func TestRun(t *testing.T) {
 			wantErr: []string{`unknown command "bogus"`, "Usage: waqt"}},
 		{name: "version rejects extra argument", args: []string{"version", "x"}, wantCode: 2,
 			wantErr: []string{`unexpected argument "x"`}},
-		{name: "unimplemented serve", args: []string{"serve"}, wantCode: 1,
-			wantErr: []string{"serve: not implemented yet"}},
+		{name: "serve needs configuration", args: []string{"serve"}, wantCode: 1,
+			wantErr: []string{"invalid configuration"}},
 		{name: "default is serve", args: nil, wantCode: 1,
-			wantErr: []string{"serve: not implemented yet"}},
+			wantErr: []string{"invalid configuration"}},
+		{name: "serve rejects extra argument", args: []string{"serve", "x"}, wantCode: 2,
+			wantErr: []string{`unexpected argument "x"`}},
 	}
 
 	for _, tt := range tests {

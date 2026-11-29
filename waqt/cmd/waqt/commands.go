@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/Aulteran/homelab-docs/waqt/internal/config"
-	"github.com/Aulteran/homelab-docs/waqt/internal/hijri"
 	"github.com/Aulteran/homelab-docs/waqt/internal/prayer"
 	"github.com/Aulteran/homelab-docs/waqt/internal/schedule"
+	"github.com/Aulteran/homelab-docs/waqt/internal/server"
 )
 
 // loadConfig reads the configuration from the process environment and logs
@@ -91,23 +91,10 @@ func timesCmd(args []string, stdout, stderr io.Writer) int {
 	h := svc.Hijri(date)
 
 	if *asJSON {
-		timings := make(map[string]string, len(allPrayers))
-		for _, p := range allPrayers {
-			timings[p.String()] = prayer.RoundMinute(day.Get(p)).Format(time.RFC3339)
-		}
-		out := map[string]any{
-			"date": date.String(),
-			"hijri": map[string]any{
-				"day": h.Day, "month": h.Month, "month_name": monthName(h.Month),
-				"year": h.Year, "formatted": h.String(),
-			},
-			"location": map[string]any{
-				"name": cfg.LocationName, "latitude": cfg.Latitude,
-				"longitude": cfg.Longitude, "timezone": cfg.Timezone,
-			},
-			"method":  cfg.Method,
-			"asr":     cfg.Asr,
-			"timings": timings,
+		out, err := server.BuildDay(cfg, svc, date)
+		if err != nil {
+			fmt.Fprintf(stderr, "waqt times: %s: %v\n", date, err)
+			return exitError
 		}
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
@@ -138,8 +125,6 @@ func timesCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	return exitOK
 }
-
-func monthName(m int) string { return hijri.MonthName(m) }
 
 // checkConfigCmd validates the configuration and prints it with secrets
 // redacted. It exits 1 when the configuration is invalid.
