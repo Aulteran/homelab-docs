@@ -29,3 +29,7 @@ All notable changes to Waqt are documented here. The format follows
   1.0.5; `TestAccuracyAgainstReference` checks every case within 1 minute (2 for |lat| > 55 and Moonsighting).
   Max observed deviation: 1 minute. Tehran and Gulf (not in adhanpy) have ordering and Isha = Maghrib + 90 min
   sanity tests. `make fixtures` uses `ORACLE_PYTHON` (default `/tmp/waqt-oracle/bin/python`).
+- `internal/hijri`: tabular Islamic civil calendar (`FromGregorian` with a day offset, `ToGregorian`,
+  `MonthName`, `Date.String`). `scripts/gen_hijri_fixtures.mjs` generates `testdata/fixtures/hijri.json`
+  (414 dates, 1990-2077) from Node's built-in ICU `islamic-civil` calendar; tests require exact matches,
+  round-trips, offsets and month names.

@@ -24,4 +24,16 @@ fixtures and covered by sanity tests in `internal/prayer/accuracy_test.go` inste
 
 ## Hijri calendar (`gen_hijri_fixtures.mjs`)
 
-Added in a later phase; uses Node's built-in ICU as the oracle.
+Oracle: Node's built-in ICU (`Intl.DateTimeFormat('en-u-ca-islamic-civil')`, UTC), so no npm
+packages or network are needed. Run it with Node 18+:
+
+```sh
+node scripts/gen_hijri_fixtures.mjs      # writes testdata/fixtures/hijri.json
+```
+
+It emits 414 Gregorian to Hijri pairs (every 79 days from 1990 to 2077 plus anchors such as
+2024-03-11 = 1 Ramadan 1445). The Node and ICU versions are recorded under `"oracle"`; output is
+otherwise deterministic, so regenerating with the same Node is byte-identical. `internal/hijri`
+implements the tabular (arithmetic) civil calendar, which is what ICU's `islamic-civil` uses, so
+the tests require exact matches. The tabular calendar can differ by one or two days from local
+moon sighting; use `WAQT_HIJRI_OFFSET` to compensate.
