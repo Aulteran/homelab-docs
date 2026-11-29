@@ -5,6 +5,8 @@ All notable changes to Waqt are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
 ### Added
 - Go module scaffold (`github.com/Aulteran/homelab-docs/waqt`, standard library only) with the `waqt` CLI
   dispatcher: `serve` (default), `times`, `check-config`, `healthcheck` and `version`. The first three
@@ -96,3 +98,6 @@ All notable changes to Waqt are documented here. The format follows
   amd64/arm64/armv7, darwin arm64 and windows amd64 that uploads artifacts, and an `image` job that runs only on
   `waqt-v*` tags. It pushes `ghcr.io/aulteran/waqt` for amd64 and arm64 with `packages: write` scoped to that job.
   Top-level permissions are `contents: read`. There is no `schedule` trigger and no `pull_request_target`.
+- Documentation: `README.md` (quick start for binary, Compose, Docker and systemd; configuration, API, calendar,
+  notification, metrics and Glance references; accuracy and high-latitude notes; Hijri offset; FAQ), `CONTRIBUTING.md`
+  (setup, gates and project rules) and `SECURITY.md` (supported versions, private reporting, scope).
