@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# Tooling
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Generated reports (never commit scan output)
+*.sarif
+edgecheck-report.*
+
+# Note: .edgecheck-baseline.yaml is intentionally NOT ignored; it is reviewed and committed.
