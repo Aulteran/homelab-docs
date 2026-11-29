@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Waqt – Prayer times</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div>
+        <h1 id="location">Waqt</h1>
+        <p class="dates"><span id="hijri">&nbsp;</span><span class="sep" aria-hidden="true">·</span><span id="gregorian"></span></p>
+      </div>
+      <button id="theme" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+
+    <section class="hero" aria-labelledby="next-label">
+      <p id="next-label" class="eyebrow">Next prayer</p>
+      <p class="next-name" id="next-name">—</p>
+      <p class="next-time" id="next-time">&nbsp;</p>
+      <p class="countdown" id="countdown" role="timer">--:--:--</p>
+      <p class="sr-only" id="announce" aria-live="polite"></p>
+    </section>
+
+    <section class="card" aria-labelledby="today-h">
+      <h2 id="today-h" class="eyebrow">Today</h2>
+      <table class="times">
+        <caption class="sr-only">Prayer times for today</caption>
+        <thead class="sr-only"><tr><th scope="col">Prayer</th><th scope="col">Time</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <p class="error" id="error" role="alert" hidden></p>
+    <footer class="foot"><span id="method"></span></footer>
+  </main>
+</body>
+</html>

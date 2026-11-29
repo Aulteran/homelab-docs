@@ -52,7 +52,8 @@ func New(d Deps) http.Handler {
 	a.registerAPI()
 	a.registerOps()
 	a.registerICS()
-	// Phase 9: a.registerWidget() ("GET /widget"), a.registerUI() ("GET /{$}" and static files)
+	a.registerWidget()
+	a.registerUI()
 	a.mux.HandleFunc("/", a.handleFallback)
 
 	return a.chain(a.mux)

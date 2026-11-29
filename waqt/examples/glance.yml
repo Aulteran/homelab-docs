@@ -1,0 +1,10 @@
+# Add this widget to a Glance page (https://github.com/glanceapp/glance).
+# `allow-potentially-dangerous-html` is required because the widget returns an
+# HTML fragment. Waqt escapes all values it renders and ships no JavaScript.
+# The URL must be reachable from the Glance container (use the service name on
+# a shared Docker network, or the host IP).
+- type: extension
+  title: Prayer Times
+  url: http://waqt:8080/widget
+  cache: 1m
+  allow-potentially-dangerous-html: true

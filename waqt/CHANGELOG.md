@@ -65,3 +65,12 @@ All notable changes to Waqt are documented here. The format follows
 - `GET /calendar.ics?days=N`: calendar feed of the configured prayers for today onward. `days` is bounded by
   `WAQT_ICS_DAYS`; when `WAQT_ICS_TOKEN` is set, `?token=` is required and compared in constant time. Tokens and
   query strings are never logged. Polar days are skipped.
+- `GET /widget`: Glance extension widget (HTML fragment, no JavaScript) with the next prayer highlighted, a
+  relative countdown ("in 1h 23m"), the Hijri date and the day's prayers, using Glance utility classes. Sends
+  `Widget-Title` (`WAQT_WIDGET_TITLE`), `Widget-Content-Type: html` and `Cache-Control: max-age=60`; values are
+  escaped by `html/template`. The Glance docs could not be fetched while building, so the header names are assumed
+  from the plan. `examples/glance.yml` has the matching Glance config.
+- Embedded web UI (`/`, `/app.js`, `/style.css`, `/favicon.svg` via `go:embed`): next prayer card with live
+  countdown (refetches at zero and every 10 minutes), Hijri and Gregorian dates, semantic prayer table, system
+  fonts, light/dark via `prefers-color-scheme` plus a persisted toggle. No CDNs, webfonts or inline scripts; `/`
+  is served with a strict `'self'` Content-Security-Policy.
