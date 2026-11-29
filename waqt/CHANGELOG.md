@@ -82,3 +82,17 @@ All notable changes to Waqt are documented here. The format follows
   persisted `last_fired_at` (`WAQT_STATE_FILE`, atomic temp+rename, mode 0600, written only when something fires;
   a missing or corrupt file starts fresh), sleeps at most 30 s. `serve` starts it only when a target is
   configured, on the server's shutdown context, and counts results in `waqt_notifications_total`.
+- `Dockerfile`: multi-stage build (`golang:1.24-alpine` cross-compiles with `CGO_ENABLED=0`, `-trimpath`, version
+  ldflags) into `gcr.io/distroless/static-debian12:nonroot` running as UID 65532. `/data` is pre-owned by that user
+  so a fresh named volume is writable. The image sets `WAQT_LISTEN=0.0.0.0:8080`, `WAQT_STATE_FILE=/data/state.json`,
+  and a `HEALTHCHECK` that runs `waqt healthcheck`. `.dockerignore` keeps secrets, state and fixtures out of the context.
+- `docker-compose.yml`: Mecca example location, secrets loaded from an uncommitted `waqt.env` (ignored by git, created
+  from `examples/waqt.env.example`), `waqt-data` volume, read-only root filesystem, `cap_drop: [ALL]`,
+  `no-new-privileges`, and the port published on `127.0.0.1` only.
+- `deploy/systemd/waqt.service`: runs `waqt serve` with `DynamicUser`, `StateDirectory` (`/var/lib/waqt`), an
+  `EnvironmentFile` at `/etc/waqt/waqt.env`, and sandboxing (`ProtectSystem=strict`, empty capability set, native
+  syscall architecture, `@system-service` filter, `AF_INET`/`AF_INET6`/`AF_UNIX` only).
+- CI (`.github/workflows/waqt-ci.yml`): `test` (gofmt, vet, race tests, staticcheck), a `build` matrix for linux
+  amd64/arm64/armv7, darwin arm64 and windows amd64 that uploads artifacts, and an `image` job that runs only on
+  `waqt-v*` tags. It pushes `ghcr.io/aulteran/waqt` for amd64 and arm64 with `packages: write` scoped to that job.
+  Top-level permissions are `contents: read`. There is no `schedule` trigger and no `pull_request_target`.

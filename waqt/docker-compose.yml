@@ -1,0 +1,44 @@
+# Example Compose file for Waqt. Location values are the neutral Mecca example.
+#
+# Secrets (ntfy, Discord, webhook, calendar token) belong in waqt.env, which is
+# NOT committed. Create it from the reference file:
+#   cp examples/waqt.env.example waqt.env
+# then uncomment and fill only the settings you need.
+#
+#   docker compose up -d --build
+
+services:
+  waqt:
+    image: ghcr.io/aulteran/waqt:latest
+    build:
+      context: .
+      args:
+        VERSION: dev
+    container_name: waqt
+    restart: unless-stopped
+    env_file:
+      - path: ./waqt.env
+        required: false
+    environment:
+      WAQT_LATITUDE: "21.4225"
+      WAQT_LONGITUDE: "39.8262"
+      WAQT_TIMEZONE: Asia/Riyadh
+      WAQT_LOCATION_NAME: Mecca
+      WAQT_METHOD: umm_al_qura
+      WAQT_LISTEN: 0.0.0.0:8080
+      WAQT_STATE_FILE: /data/state.json
+    ports:
+      # Published on loopback only. Put a reverse proxy or tunnel in front of it.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - waqt-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  waqt-data:

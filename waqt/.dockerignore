@@ -1,0 +1,16 @@
+# Keep the build context small and free of secrets or local state.
+.git
+.github
+bin/
+dist/
+coverage.*
+*.test
+*.out
+.env
+*.env
+state.json
+testdata/
+scripts/
+examples/
+deploy/
+

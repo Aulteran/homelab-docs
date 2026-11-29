@@ -1,0 +1,57 @@
+# Waqt systemd unit. Install the binary at /usr/local/bin/waqt and the settings
+# at /etc/waqt/waqt.env (copy examples/waqt.env.example, then chmod 0600).
+#
+#   install -m 0755 waqt /usr/local/bin/waqt
+#   install -D -m 0600 waqt.env /etc/waqt/waqt.env
+#   install -m 0644 deploy/systemd/waqt.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now waqt
+
+[Unit]
+Description=Waqt prayer times server
+Documentation=https://github.com/Aulteran/homelab-docs/tree/main/waqt
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/waqt serve
+EnvironmentFile=/etc/waqt/waqt.env
+Environment=WAQT_STATE_FILE=%S/waqt/state.json
+Restart=on-failure
+RestartSec=5s
+
+# Unprivileged, ephemeral user. %S/waqt (/var/lib/waqt) is the only writable path.
+DynamicUser=yes
+StateDirectory=waqt
+StateDirectoryMode=0700
+UMask=0077
+
+# Filesystem and privilege hardening.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target
