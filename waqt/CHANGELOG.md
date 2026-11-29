@@ -33,3 +33,12 @@ All notable changes to Waqt are documented here. The format follows
   `MonthName`, `Date.String`). `scripts/gen_hijri_fixtures.mjs` generates `testdata/fixtures/hijri.json`
   (414 dates, 1990-2077) from Node's built-in ICU `islamic-civil` calendar; tests require exact matches,
   round-trips, offsets and month names.
+- `internal/config`: configuration from defaults, an optional JSON file (`WAQT_CONFIG`, unknown fields rejected)
+  and `WAQT_*` environment variables (env wins). All validation problems are reported together, naming the
+  variable. The `custom` method takes `WAQT_FAJR_ANGLE` plus `WAQT_ISHA_ANGLE` or `WAQT_ISHA_MINUTES`; those
+  variables are rejected for any other method. Empty variables count as unset.
+- Secrets (`WAQT_ICS_TOKEN`, `WAQT_NTFY_URL`, `WAQT_NTFY_TOKEN`, `WAQT_DISCORD_WEBHOOK_URL`,
+  `WAQT_WEBHOOK_TOKEN`) are env or `*_FILE` only (never JSON), setting both is an error, error messages never
+  echo them, and `Redacted()` shows them as `***set***`.
+- `examples/waqt.example.json` (Mecca, Umm al-Qura, no secrets) and `examples/waqt.env.example`, both loaded
+  by the config tests.
