@@ -14,3 +14,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add Cloudflare DNS, Nginx Proxy Manager and static collectors, `make_api_client`, and `build_inventory` (domain boundary, include/exclude globs).
 - Add the check framework (`CheckContext`, `HostCheck`/`InventoryCheck`, registry, `SkipCheck`) and the `ORIGIN_EXPOSED` and `PRIVATE_IP_PUBLISHED` DNS checks; `make_ctx` test helper now builds a real `CheckContext`.
 - Add the TLS checks (`TLS_EXPIRY`, `TLS_INVALID`, `TLS_LEGACY_PROTOCOL`) and HTTP checks (`HTTPS_REDIRECT`, `SECURITY_HEADERS`, `BANNER_LEAK`), all probe-based.
+- Add the Nginx Proxy Manager checks (`NPM_SSL_NOT_FORCED`, `NPM_NO_BLOCK_EXPLOITS`, `NPM_NO_HSTS`, `NPM_ADMIN_EXPOSED`, `NPM_CERT_EXPIRY`) and the opt-in `RISKY_PORT_OPEN` check with a fixed port list.

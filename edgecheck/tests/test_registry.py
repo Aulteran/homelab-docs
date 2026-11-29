@@ -18,7 +18,24 @@ def clean_registry() -> Iterator[None]:
 
 
 def test_expected_checks_registered() -> None:
-    assert {"ORIGIN_EXPOSED", "PRIVATE_IP_PUBLISHED"} <= set(REGISTRY)
+    assert {
+        "ORIGIN_EXPOSED",
+        "PRIVATE_IP_PUBLISHED",
+        "NPM_SSL_NOT_FORCED",
+        "NPM_NO_BLOCK_EXPLOITS",
+        "NPM_NO_HSTS",
+        "NPM_ADMIN_EXPOSED",
+        "NPM_CERT_EXPIRY",
+        "RISKY_PORT_OPEN",
+    } <= set(REGISTRY)
+    assert {c.id for c in all_checks() if c.opt_in} == {"RISKY_PORT_OPEN"}
+    assert {c.id for c in all_checks() if c.needs_npm} == {
+        "NPM_SSL_NOT_FORCED",
+        "NPM_NO_BLOCK_EXPLOITS",
+        "NPM_NO_HSTS",
+        "NPM_ADMIN_EXPOSED",
+        "NPM_CERT_EXPIRY",
+    }
 
 
 def test_all_checks_sorted_and_unique() -> None:
