@@ -8,3 +8,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - Scaffold the `edgecheck` package, pyproject, lint/type/test tooling, and the `edgecheck version` command.
+- Add pydantic models, YAML config loader, accepted-risk baseline and secret redaction.

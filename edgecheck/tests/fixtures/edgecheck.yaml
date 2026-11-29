@@ -1,0 +1,32 @@
+version: 1
+domains: [example.com]
+include: ["example.com", "*.example.com"]
+exclude: ["_*", "*.lan.example.com"]
+sources:
+  cloudflare:
+    enabled: true
+    token_env: CLOUDFLARE_API_TOKEN
+    token_file: null
+    zones: []
+  npm:
+    enabled: true
+    url_env: NPM_URL
+    identity_env: NPM_IDENTITY
+    secret_env: NPM_SECRET
+    verify_tls: true
+  static:
+    hosts:
+      - name: app.example.com
+        expect_proxied: true
+        records: []
+      - name: legacy.example.com
+        records:
+          - {type: A, content: 203.0.113.10}
+policy:
+  allowed_public_ips: [198.51.100.7]
+  home_ips: [203.0.113.10]
+  home_ips_env: EDGECHECK_HOME_IPS
+checks: {enabled: [all], disabled: [BANNER_LEAK]}
+thresholds: {tls_warn_days: 21, tls_fail_days: 7}
+scan: {concurrency: 8, per_host: 2, timeout: 8.0, resolvers: ["1.1.1.1", "9.9.9.9"], fail_on: medium}
+baseline: .edgecheck-baseline.yaml
