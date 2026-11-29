@@ -24,3 +24,8 @@ All notable changes to Waqt are documented here. The format follows
 - Method adjustments mirror the adhan reference (Dhuhr +1 for MWL/ISNA/Egypt/Karachi, Dubai and Moonsighting
   offsets). Umm al-Qura's Ramadan Isha +30 minutes is not applied. Asr's shadow angle uses the declination
   at 0h UT, as adhan does.
+- Accuracy fixtures: `scripts/gen_fixtures.py` generates `testdata/fixtures/prayer_times.json` (360 cases, six
+  cities, nine dates incl. DST days and a leap day, Umm al-Qura and all three high latitude rules) from adhanpy
+  1.0.5; `TestAccuracyAgainstReference` checks every case within 1 minute (2 for |lat| > 55 and Moonsighting).
+  Max observed deviation: 1 minute. Tehran and Gulf (not in adhanpy) have ordering and Isha = Maghrib + 90 min
+  sanity tests. `make fixtures` uses `ORACLE_PYTHON` (default `/tmp/waqt-oracle/bin/python`).

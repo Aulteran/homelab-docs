@@ -4,6 +4,8 @@ MODULE  := github.com/Aulteran/homelab-docs/waqt
 GO      ?= go
 BIN     := bin/waqt
 DIST    := dist
+# Python with adhanpy installed (see scripts/README.md).
+ORACLE_PYTHON ?= /tmp/waqt-oracle/bin/python
 
 VERSION ?= $(or $(shell git describe --tags --match 'waqt-v*' --always --dirty 2>/dev/null | sed 's/^waqt-//'),dev)
 COMMIT  ?= $(or $(shell git rev-parse --short HEAD 2>/dev/null),unknown)
@@ -53,7 +55,7 @@ run: build
 	./$(BIN)
 
 fixtures:
-	python3 scripts/gen_fixtures.py
+	$(ORACLE_PYTHON) scripts/gen_fixtures.py > testdata/fixtures/prayer_times.json
 	node scripts/gen_hijri_fixtures.mjs
 
 docker:
