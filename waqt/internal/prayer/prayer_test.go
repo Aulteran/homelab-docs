@@ -439,7 +439,7 @@ func TestMoonsighting(t *testing.T) {
 		}
 	}
 	// Seasonal formula spot checks (latitude 0 is 75 minutes everywhere).
-	if got := seasonMorningMinutes(0, 100, 2026); math.Abs(got-(75+(75-75)/91.0*0)) > 1e-9 {
+	if got := seasonMorningMinutes(0, 100, 2026); math.Abs(got-75) > 1e-9 {
 		t.Errorf("morning at equator = %v, want 75", got)
 	}
 	if got := seasonEveningMinutes(0, 200, 2026); math.Abs(got-75) > 1e-9 {
