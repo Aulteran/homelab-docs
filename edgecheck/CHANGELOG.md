@@ -10,3 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scaffold the `edgecheck` package, pyproject, lint/type/test tooling, and the `edgecheck version` command.
 - Add pydantic models, YAML config loader, accepted-risk baseline and secret redaction.
 - Add bundled Cloudflare IP ranges, IP classification, probe protocols and recording test fakes.
+- Add real DNS (dnspython), TLS (ssl), HTTP (httpx) and TCP probes plus a throttled, memoizing `CachedProbes` wrapper.
