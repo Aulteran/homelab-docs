@@ -1,0 +1,38 @@
+name: waqt-ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['waqt-v*']
+    paths: ['waqt/**', '.github/workflows/waqt-ci.yml']
+  pull_request:
+    paths: ['waqt/**', '.github/workflows/waqt-ci.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: waqt
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: waqt/go.mod
+          cache: false
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - name: vet
+        run: go vet ./...
+      - name: test (race)
+        run: go test -race ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 ./...
