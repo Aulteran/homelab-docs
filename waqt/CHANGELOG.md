@@ -13,3 +13,14 @@ All notable changes to Waqt are documented here. The format follows
 - Makefile with `build`, `test`, `race`, `vet`, `fmt`, `fmt-check`, `lint`, `cross`, `run`, `fixtures`,
   `docker` and `clean` targets. `cross` builds linux/amd64, linux/arm64 and linux/arm/v7.
 - Test CI workflow (`.github/workflows/waqt-ci.yml`) running gofmt, vet, race tests and staticcheck.
+- `internal/astro`: Julian day, solar declination and equation of time (Meeus low-order series, same model
+  as adhan), plus degree-based trig helpers.
+- `internal/prayer`: prayer time engine computing in UTC and converting with the location's time zone (DST
+  safe). Methods: mwl, isna, egypt, umm_al_qura, karachi, tehran, dubai, gulf, moonsighting and a custom
+  placeholder; Standard/Hanafi Asr; high latitude rules (middle of night, one seventh, angle based, none);
+  Standard/Jafari midnight; per-prayer adjustments; polar days return `ErrPolar`, and `HighLatNone` returns
+  `ErrNoTwilight` when a twilight angle is never reached.
+- Moonsighting Committee seasonal twilight, ported from adhan-js (MIT).
+- Method adjustments mirror the adhan reference (Dhuhr +1 for MWL/ISNA/Egypt/Karachi, Dubai and Moonsighting
+  offsets). Umm al-Qura's Ramadan Isha +30 minutes is not applied. Asr's shadow angle uses the declination
+  at 0h UT, as adhan does.
