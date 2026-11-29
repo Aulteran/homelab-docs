@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 
+from edgecheck.checks.base import CheckContext
 from edgecheck.config import EdgecheckConfig
 from edgecheck.ipranges import CloudflareRanges
 from edgecheck.models import DnsRecord, Host, Inventory
 from edgecheck.probes.base import Probes
 from tests.fakes import FakeHttpProbe, FakePortProbe, FakeResolver, FakeTlsProbe
-
-if TYPE_CHECKING:
-    from edgecheck.checks.base import CheckContext  # added in phase 6
 
 FIXED_NOW = datetime(2026, 1, 15, tzinfo=UTC)
 
@@ -62,9 +60,6 @@ def make_ctx(
     config: EdgecheckConfig | None = None,
     probe_enabled: bool = True,
 ) -> CheckContext:
-    # Imported lazily: CheckContext lands in phase 6.
-    from edgecheck.checks.base import CheckContext
-
     inventory = Inventory(hosts={h.name: h for h in hosts or []})
     return CheckContext(
         config=config or make_config(),

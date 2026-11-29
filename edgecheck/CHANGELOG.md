@@ -12,3 +12,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add bundled Cloudflare IP ranges, IP classification, probe protocols and recording test fakes.
 - Add real DNS (dnspython), TLS (ssl), HTTP (httpx) and TCP probes plus a throttled, memoizing `CachedProbes` wrapper.
 - Add Cloudflare DNS, Nginx Proxy Manager and static collectors, `make_api_client`, and `build_inventory` (domain boundary, include/exclude globs).
+- Add the check framework (`CheckContext`, `HostCheck`/`InventoryCheck`, registry, `SkipCheck`) and the `ORIGIN_EXPOSED` and `PRIVATE_IP_PUBLISHED` DNS checks; `make_ctx` test helper now builds a real `CheckContext`.
