@@ -10,7 +10,7 @@ import (
 func TestStateRoundTripAndPerms(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "state.json")
 	ts := time.Date(2026, 3, 20, 12, 5, 0, 0, time.UTC)
-	if err := saveState(p, ts); err != nil {
+	if err := saveState(p, ts, nil); err != nil {
 		t.Fatal(err)
 	}
 	fi, err := os.Stat(p)
@@ -20,7 +20,7 @@ func TestStateRoundTripAndPerms(t *testing.T) {
 	if fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", fi.Mode().Perm())
 	}
-	got, err := loadState(p)
+	got, _, err := loadState(p)
 	if err != nil || !got.Equal(ts) {
 		t.Fatalf("got %v %v", got, err)
 	}
@@ -32,30 +32,30 @@ func TestStateRoundTripAndPerms(t *testing.T) {
 
 func TestStateMissingAndCorrupt(t *testing.T) {
 	dir := t.TempDir()
-	if got, err := loadState(filepath.Join(dir, "none.json")); err != nil || !got.IsZero() {
+	if got, _, err := loadState(filepath.Join(dir, "none.json")); err != nil || !got.IsZero() {
 		t.Fatalf("missing: %v %v", got, err)
 	}
-	if got, err := loadState(""); err != nil || !got.IsZero() {
+	if got, _, err := loadState(""); err != nil || !got.IsZero() {
 		t.Fatal("empty path")
 	}
 	bad := filepath.Join(dir, "bad.json")
 	_ = os.WriteFile(bad, []byte("{not json"), 0o600)
-	if got, err := loadState(bad); err == nil || !got.IsZero() {
+	if got, _, err := loadState(bad); err == nil || !got.IsZero() {
 		t.Fatalf("corrupt: %v %v", got, err)
 	}
 	// Oversized file is rejected rather than read whole.
 	big := filepath.Join(dir, "big.json")
 	_ = os.WriteFile(big, make([]byte, maxStateSize+10), 0o600)
-	if _, err := loadState(big); err == nil {
+	if _, _, err := loadState(big); err == nil {
 		t.Fatal("oversized state accepted")
 	}
 }
 
 func TestSaveStateNoPathNoop(t *testing.T) {
-	if err := saveState("", time.Now()); err != nil {
+	if err := saveState("", time.Now(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := saveState(filepath.Join(t.TempDir(), "missing-dir", "s.json"), time.Now()); err == nil {
+	if err := saveState(filepath.Join(t.TempDir(), "missing-dir", "s.json"), time.Now(), nil); err == nil {
 		t.Fatal("want error for missing dir")
 	}
 }

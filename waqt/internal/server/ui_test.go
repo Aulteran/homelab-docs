@@ -98,7 +98,8 @@ func TestUI(t *testing.T) {
 	}
 	rec := do(h, "GET", "/")
 	csp := rec.Header().Get("Content-Security-Policy")
-	if !strings.Contains(csp, "default-src 'self'") || !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "frame-ancestors 'none'") {
+	if !strings.Contains(csp, "default-src 'self'") || !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "frame-ancestors 'none'") ||
+		!strings.Contains(csp, "base-uri 'none'") || !strings.Contains(csp, "form-action 'none'") {
 		t.Errorf("CSP = %q", csp)
 	}
 	body := rec.Body.String()

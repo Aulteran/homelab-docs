@@ -278,7 +278,7 @@ func TestCorruptAndFutureStateStartFresh(t *testing.T) {
 	}
 
 	// A last-fired time in the future (clock moved back) must not suppress.
-	if err := saveState(state, dh.Add(48*time.Hour)); err != nil {
+	if err := saveState(state, dh.Add(48*time.Hour), nil); err != nil {
 		t.Fatal(err)
 	}
 	rec2 := &recorder{}
@@ -429,5 +429,91 @@ func TestSecretsNeverLogged(t *testing.T) {
 		if strings.Contains(out, bad) {
 			t.Fatalf("log leaks %q: %s", bad, out)
 		}
+	}
+}
+
+// Triggers that share one fire time must all be sent (they used to be
+// dropped because lastFired was already equal to their fire time).
+func TestSameInstantTriggersAllFire(t *testing.T) {
+	svc := meccaSvc(t)
+	sunset := ptime(t, svc, day, prayer.Sunset)
+	maghrib := ptime(t, svc, day, prayer.Maghrib)
+	if !sunset.Equal(maghrib) {
+		t.Skipf("sunset %v and maghrib %v differ for this method", sunset, maghrib)
+	}
+	clock := &fakeClock{now: sunset}
+	rec := &recorder{name: "a"}
+	s := NewScheduler(svc, []Notifier{rec}, SchedulerOptions{Prayers: []prayer.Prayer{prayer.Sunset, prayer.Maghrib}, Clock: clock})
+	s.tick(context.Background())
+	s.tick(context.Background())
+	got := rec.got()
+	if len(got) != 2 || got[0].Prayer == got[1].Prayer {
+		t.Fatalf("want sunset and maghrib once each, got %+v", got)
+	}
+}
+
+// An offset trigger of one prayer can coincide with another prayer's trigger
+// (fajr 10 minutes before equals imsak at the prayer time when imsak is
+// fajr-10). Build that coincidence with Before offsets on the same prayer
+// list and check nothing is lost.
+func TestSameInstantAcrossOffsetsFiresAll(t *testing.T) {
+	svc := meccaSvc(t)
+	fajr := ptime(t, svc, day, prayer.Fajr)
+	imsak := ptime(t, svc, day, prayer.Imsak)
+	gap := int(fajr.Sub(imsak) / time.Minute)
+	if gap <= 0 {
+		t.Skip("imsak is not before fajr")
+	}
+	clock := &fakeClock{now: imsak}
+	rec := &recorder{name: "a"}
+	s := NewScheduler(svc, []Notifier{rec}, SchedulerOptions{
+		Prayers: []prayer.Prayer{prayer.Imsak, prayer.Fajr}, Before: []int{0, gap}, Clock: clock})
+	s.tick(context.Background())
+	if n := len(rec.got()); n != 2 {
+		t.Fatalf("want imsak@0 and fajr@-%d, got %d: %+v", gap, n, rec.got())
+	}
+}
+
+func TestSameInstantRestartNoDuplicateNoLoss(t *testing.T) {
+	svc := meccaSvc(t)
+	sunset := ptime(t, svc, day, prayer.Sunset)
+	if !sunset.Equal(ptime(t, svc, day, prayer.Maghrib)) {
+		t.Skip("sunset and maghrib differ")
+	}
+	state := filepath.Join(t.TempDir(), "state.json")
+	opts := func(c Clock) SchedulerOptions {
+		return SchedulerOptions{Prayers: []prayer.Prayer{prayer.Sunset, prayer.Maghrib}, StatePath: state, Clock: c}
+	}
+	r1 := &recorder{name: "a"}
+	s1 := NewScheduler(svc, []Notifier{r1}, opts(&fakeClock{now: sunset}))
+	s1.tick(context.Background())
+	if len(r1.got()) != 2 {
+		t.Fatalf("first run sent %d", len(r1.got()))
+	}
+	r2 := &recorder{name: "a"}
+	s2 := NewScheduler(svc, []Notifier{r2}, opts(&fakeClock{now: sunset.Add(20 * time.Second)}))
+	s2.loadState()
+	s2.tick(context.Background())
+	if len(r2.got()) != 0 {
+		t.Fatalf("duplicates after restart: %+v", r2.got())
+	}
+}
+
+// A state file written before fired_keys existed must not cause a re-send of
+// whatever fired at its timestamp.
+func TestLegacyStateWithoutKeysDoesNotResend(t *testing.T) {
+	svc := meccaSvc(t)
+	dh := ptime(t, svc, day, prayer.Dhuhr)
+	state := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(state, []byte(`{"last_fired_at":"`+dh.UTC().Format(time.RFC3339)+`"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorder{name: "a"}
+	s := NewScheduler(svc, []Notifier{rec}, SchedulerOptions{
+		Prayers: []prayer.Prayer{prayer.Dhuhr}, StatePath: state, Clock: &fakeClock{now: dh.Add(10 * time.Second)}})
+	s.loadState()
+	s.tick(context.Background())
+	if len(rec.got()) != 0 {
+		t.Fatalf("resent: %+v", rec.got())
 	}
 }

@@ -27,8 +27,12 @@ services:
       WAQT_METHOD: umm_al_qura
       WAQT_LISTEN: 0.0.0.0:8080
       WAQT_STATE_FILE: /data/state.json
+      # API location precision in decimals (0..6); 2 is about 1 km.
+      WAQT_API_COORD_DECIMALS: "2"
     ports:
-      # Published on loopback only. Put a reverse proxy or tunnel in front of it.
+      # Published on loopback only. Put a reverse proxy or tunnel in front of it
+      # and forward ONLY /calendar.ics (WAQT_ICS_TOKEN protects nothing else;
+      # see "Exposing the calendar safely" in the README).
       - "127.0.0.1:8080:8080"
     volumes:
       - waqt-data:/data

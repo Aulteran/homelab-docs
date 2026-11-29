@@ -41,6 +41,10 @@ type Message struct {
 	Hijri         string
 }
 
+// Delivery is at least once: a network error or 5xx response is retried, and
+// the failed attempt may still have reached the target, so a notification can
+// occasionally arrive twice.
+
 // Notifier delivers a Message to one channel. Send errors never contain
 // URLs or tokens.
 type Notifier interface {

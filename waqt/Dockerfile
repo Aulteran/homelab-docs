@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1
 
+# Supply chain: for reproducible, tamper-evident builds pin both base images by
+# digest (FROM image:tag@sha256:...) and let Dependabot/Renovate bump them.
+#
 # Build stage runs on the native builder and cross-compiles for TARGETOS/TARGETARCH.
 FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS build
 

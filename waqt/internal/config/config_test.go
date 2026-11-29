@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -439,7 +440,7 @@ func TestRedactedNeverContainsSecrets(t *testing.T) {
 }
 
 func TestEmptyEnvCountsAsUnset(t *testing.T) {
-	c := mustLoad(t, with(map[string]string{"WAQT_METHOD": "", "WAQT_ICS_DAYS": " ", "WAQT_NTFY_URL": "", "WAQT_NTFY_URL_FILE": ""}), nil)
+	c := mustLoad(t, with(map[string]string{"WAQT_METHOD": "", "WAQT_ICS_DAYS": " ", "WAQT_NTFY_URL": ""}), nil)
 	if c.Method != "mwl" || c.ICSDays != 30 || c.NtfyURL != "" {
 		t.Errorf("empty values should be ignored: %+v", c)
 	}
@@ -487,6 +488,86 @@ func TestExampleFilesLoad(t *testing.T) {
 		e2 := with(map[string]string{k: v})
 		if _, err := load(t, e2, nil); err != nil {
 			t.Errorf("example %s=%s: %v", k, v, err)
+		}
+	}
+}
+
+func TestEmptySecretFileVarIsError(t *testing.T) {
+	for _, name := range []string{"WAQT_ICS_TOKEN", "WAQT_NTFY_URL", "WAQT_NTFY_TOKEN", "WAQT_DISCORD_WEBHOOK_URL", "WAQT_WEBHOOK_URL", "WAQT_WEBHOOK_TOKEN"} {
+		_, err := load(t, with(map[string]string{name + "_FILE": ""}), nil)
+		if err == nil || !strings.Contains(err.Error(), name+"_FILE: is set but empty") {
+			t.Errorf("%s_FILE empty: err = %v", name, err)
+		}
+		_, err = load(t, with(map[string]string{name + "_FILE": "/s"}), map[string]string{"/s": " \n"})
+		if err == nil || !strings.Contains(err.Error(), name+"_FILE: secret file") || !strings.Contains(err.Error(), "is empty") {
+			t.Errorf("%s_FILE with blank content: err = %v", name, err)
+		}
+	}
+}
+
+func TestWebhookURLFromFileAndNotInJSON(t *testing.T) {
+	c := mustLoad(t, with(map[string]string{"WAQT_WEBHOOK_URL_FILE": "/s"}), map[string]string{"/s": "https://hooks.example/x\n"})
+	if c.WebhookURL != "https://hooks.example/x" {
+		t.Errorf("WebhookURL = %q", c.WebhookURL)
+	}
+	b, err := json.Marshal(c)
+	if err != nil || strings.Contains(string(b), "hooks.example") {
+		t.Errorf("webhook URL must not be serialised: %s %v", b, err)
+	}
+	_, err = load(t, with(map[string]string{"WAQT_CONFIG": "/c.json"}), map[string]string{"/c.json": `{"webhook_url":"https://hooks.example/x"}`})
+	if err == nil {
+		t.Error("webhook_url must no longer be accepted in the JSON file")
+	}
+}
+
+func TestTokenWarnings(t *testing.T) {
+	has := func(c *Config, sub string) bool {
+		for _, w := range c.Warnings {
+			if strings.Contains(w, sub) {
+				return true
+			}
+		}
+		return false
+	}
+	if c := mustLoad(t, with(map[string]string{"WAQT_LISTEN": "0.0.0.0:8080"}), nil); !has(c, "WAQT_ICS_TOKEN is not set") {
+		t.Errorf("want unset-token warning on 0.0.0.0: %v", c.Warnings)
+	}
+	if c := mustLoad(t, with(map[string]string{"WAQT_LISTEN": ":8080"}), nil); !has(c, "WAQT_ICS_TOKEN is not set") {
+		t.Errorf("want unset-token warning on empty host: %v", c.Warnings)
+	}
+	for _, l := range []string{"127.0.0.1:8080", "[::1]:8080", "localhost:8080"} {
+		if c := mustLoad(t, with(map[string]string{"WAQT_LISTEN": l}), nil); has(c, "WAQT_ICS_TOKEN") {
+			t.Errorf("%s: no token warning expected: %v", l, c.Warnings)
+		}
+	}
+	c := mustLoad(t, with(map[string]string{"WAQT_ICS_TOKEN": "short"}), nil)
+	if !has(c, "only 5 characters") || strings.Contains(strings.Join(c.Warnings, " "), "short\"") {
+		t.Errorf("short token warning: %v", c.Warnings)
+	}
+	if c := mustLoad(t, with(map[string]string{"WAQT_ICS_TOKEN": "0123456789abcdef", "WAQT_LISTEN": "0.0.0.0:8080"}), nil); has(c, "WAQT_ICS_TOKEN") {
+		t.Errorf("16 char token should not warn: %v", c.Warnings)
+	}
+}
+
+func TestAPICoordDecimals(t *testing.T) {
+	if c := mustLoad(t, base, nil); c.APICoordDecimals != 2 {
+		t.Errorf("default = %d, want 2", c.APICoordDecimals)
+	}
+	if c := mustLoad(t, with(map[string]string{"WAQT_API_COORD_DECIMALS": "0"}), nil); c.APICoordDecimals != 0 {
+		t.Errorf("0 must be accepted, got %d", c.APICoordDecimals)
+	}
+	for _, v := range []string{"-1", "7", "x"} {
+		if _, err := load(t, with(map[string]string{"WAQT_API_COORD_DECIMALS": v}), nil); err == nil || !strings.Contains(err.Error(), "WAQT_API_COORD_DECIMALS") {
+			t.Errorf("%q: err = %v", v, err)
+		}
+	}
+}
+
+func TestControlCharsRejected(t *testing.T) {
+	for _, name := range []string{"WAQT_WIDGET_TITLE", "WAQT_CORS_ORIGIN"} {
+		_, err := load(t, with(map[string]string{name: "a\r\nb"}), nil)
+		if err == nil || !strings.Contains(err.Error(), name+": must not contain control characters") {
+			t.Errorf("%s: err = %v", name, err)
 		}
 	}
 }

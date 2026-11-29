@@ -101,3 +101,22 @@ All notable changes to Waqt are documented here. The format follows
 - Documentation: `README.md` (quick start for binary, Compose, Docker and systemd; configuration, API, calendar,
   notification, metrics and Glance references; accuracy and high-latitude notes; Hijri offset; FAQ), `CONTRIBUTING.md`
   (setup, gates and project rules) and `SECURITY.md` (supported versions, private reporting, scope).
+
+### Security
+- The API and `waqt times -json` round the reported latitude/longitude to `WAQT_API_COORD_DECIMALS` decimals
+  (new, 0..6, default 2); the README now explains path-restricted ingress (Cloudflare Tunnel, Caddy, nginx) because
+  `WAQT_ICS_TOKEN` protects only `/calendar.ics`.
+- An empty `*_FILE` variable, or a secret file that is empty, is now a configuration error instead of silently
+  disabling the secret. `check-config` warns about an unset `WAQT_ICS_TOKEN` on a non-loopback listen address and
+  about tokens shorter than 16 characters.
+- Calendar UIDs are hashed from coordinates rounded to 2 decimals, so they cannot be brute-forced back to an exact
+  location (existing subscriptions get new UIDs once).
+- The notifier no longer drops triggers that share a fire time (for example Sunset and Maghrib); fired keys are
+  stored in the state file next to `last_fired_at`, and older state files remain valid.
+- Discord messages send `allowed_mentions: {"parse": []}` so `@everyone` and role mentions never ping. The README
+  documents that retries make delivery at-least-once, so a duplicate is possible.
+- `WAQT_WEBHOOK_URL` is a secret: not accepted from the JSON file, and `WAQT_WEBHOOK_URL_FILE` is supported.
+- `X-WR-TIMEZONE` always carries the configured zone (it showed UTC when the first day was a polar day). The UI
+  CSP adds `base-uri 'none'; form-action 'none'`. `WAQT_WIDGET_TITLE` and `WAQT_CORS_ORIGIN` reject control characters.
+- CI: `persist-credentials: false` on checkouts, no `latest` image tag for prerelease tags, and notes on pinning
+  actions to SHAs and base images to digests.

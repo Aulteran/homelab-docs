@@ -32,7 +32,11 @@ func (d *discord) Send(ctx context.Context, m Message) error {
 	if r := []rune(content); len(r) > discordMaxContent {
 		content = string(r[:discordMaxContent])
 	}
-	payload, err := json.Marshal(map[string]string{"username": "Waqt", "content": content})
+	payload, err := json.Marshal(map[string]any{
+		"username": "Waqt", "content": content,
+		// Never ping @everyone, roles or users, whatever the message contains.
+		"allowed_mentions": map[string]any{"parse": []string{}},
+	})
 	if err != nil {
 		return errors.New("encode payload")
 	}

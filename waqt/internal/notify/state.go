@@ -13,41 +13,45 @@ const maxStateSize = 64 << 10
 
 type stateFile struct {
 	LastFiredAt time.Time `json:"last_fired_at"`
+	// FiredKeys lists the triggers already sent whose fire time equals
+	// LastFiredAt, so several triggers sharing one instant all get sent
+	// exactly once across restarts. Absent in files from older versions.
+	FiredKeys []string `json:"fired_keys,omitempty"`
 }
 
-// loadState reads the last-fired time. A missing file is not an error (zero
+// loadState reads the last-fired time and the keys fired at that instant. A missing file is not an error (zero
 // time). A corrupt or unreadable file returns the zero time and an error the
 // caller should log before starting fresh.
-func loadState(path string) (time.Time, error) {
+func loadState(path string) (time.Time, []string, error) {
 	if path == "" {
-		return time.Time{}, nil
+		return time.Time{}, nil, nil
 	}
 	f, err := os.Open(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return time.Time{}, nil
+			return time.Time{}, nil, nil
 		}
-		return time.Time{}, errors.New("cannot read state file")
+		return time.Time{}, nil, errors.New("cannot read state file")
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxStateSize+1))
 	if err != nil || len(data) > maxStateSize {
-		return time.Time{}, errors.New("cannot read state file")
+		return time.Time{}, nil, errors.New("cannot read state file")
 	}
 	var s stateFile
 	if err := json.Unmarshal(data, &s); err != nil {
-		return time.Time{}, errors.New("state file is corrupt")
+		return time.Time{}, nil, errors.New("state file is corrupt")
 	}
-	return s.LastFiredAt, nil
+	return s.LastFiredAt, s.FiredKeys, nil
 }
 
 // saveState writes the state atomically (temp file in the same directory,
 // fsync, rename) with mode 0600. An empty path is a no-op.
-func saveState(path string, t time.Time) error {
+func saveState(path string, t time.Time, keys []string) error {
 	if path == "" {
 		return nil
 	}
-	data, err := json.Marshal(stateFile{LastFiredAt: t.UTC()})
+	data, err := json.Marshal(stateFile{LastFiredAt: t.UTC(), FiredKeys: keys})
 	if err != nil {
 		return err
 	}

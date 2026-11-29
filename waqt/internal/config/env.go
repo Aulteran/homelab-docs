@@ -129,6 +129,14 @@ func (r *envReader) secret(name string, dst *string) {
 	direct, hasDirect := r.get(name)
 	fileVar := name + "_FILE"
 	path, hasFile := r.get(fileVar)
+	if !hasFile && r.lookup != nil {
+		// Set but empty: do not treat it as unset, or a typo in a compose
+		// file would silently run without the secret.
+		if _, ok := r.lookup(fileVar); ok {
+			r.fail(fileVar, "is set but empty; give a file path or remove it")
+			return
+		}
+	}
 	switch {
 	case hasDirect && hasFile:
 		r.fail(name, "set both %s and %s; use only one", name, fileVar)
@@ -144,7 +152,12 @@ func (r *envReader) secret(name string, dst *string) {
 			r.fail(fileVar, "cannot read secret file %q: %v", path, err)
 			return
 		}
-		*dst = strings.TrimSpace(string(data))
+		v := strings.TrimSpace(string(data))
+		if v == "" {
+			r.fail(fileVar, "secret file %q is empty", path)
+			return
+		}
+		*dst = v
 	}
 }
 
@@ -181,6 +194,7 @@ func (r *envReader) apply(c *Config) {
 	r.str("WAQT_CORS_ORIGIN", &c.CORSOrigin)
 	r.boolean("WAQT_METRICS", &c.Metrics)
 	r.str("WAQT_WIDGET_TITLE", &c.WidgetTitle)
+	r.integer("WAQT_API_COORD_DECIMALS", &c.APICoordDecimals)
 
 	r.integer("WAQT_ICS_DAYS", &c.ICSDays)
 	r.list("WAQT_ICS_PRAYERS", &c.ICSPrayers)
@@ -193,7 +207,7 @@ func (r *envReader) apply(c *Config) {
 	r.secret("WAQT_NTFY_URL", &c.NtfyURL)
 	r.secret("WAQT_NTFY_TOKEN", &c.NtfyToken)
 	r.secret("WAQT_DISCORD_WEBHOOK_URL", &c.DiscordWebhookURL)
-	r.str("WAQT_WEBHOOK_URL", &c.WebhookURL)
+	r.secret("WAQT_WEBHOOK_URL", &c.WebhookURL)
 	r.secret("WAQT_WEBHOOK_TOKEN", &c.WebhookToken)
 	r.str("WAQT_STATE_FILE", &c.StateFile)
 

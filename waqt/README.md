@@ -31,7 +31,9 @@ This project lives in the [`Aulteran/homelab-docs`](https://github.com/Aulteran/
 - Calculation never leaves the host. Waqt makes no outbound calls to compute times, and the web page loads nothing from third-party origins.
 - Only the notifier makes outbound HTTP requests, and only to the targets you configure.
 - Logs record the method, route pattern, status and duration. They never contain query strings, secret values or notification URLs.
-- Secrets (calendar token, ntfy topic URL and token, Discord webhook, webhook token) come only from environment variables or `*_FILE` paths, never from the JSON file. `waqt check-config` prints them as `***set***`.
+- Secrets (calendar token, ntfy topic URL and token, Discord webhook, webhook URL and token) come only from environment variables or `*_FILE` paths, never from the JSON file. `waqt check-config` prints them as `***set***`. A `*_FILE` variable that is set but empty, or points to an empty file, is an error rather than silently disabling the secret.
+- The API rounds the location it reports to `WAQT_API_COORD_DECIMALS` decimals (default 2, about 1 km), and calendar UIDs are derived from the same rounded value, so neither reveals an exact home position. `waqt times -json` uses the same rounding.
+- `WAQT_ICS_TOKEN` protects only `/calendar.ics`. If you expose Waqt publicly, restrict the ingress to that path (see [Exposing the calendar safely](#exposing-the-calendar-safely)).
 
 ## Quick start
 
@@ -153,9 +155,10 @@ The angle and minute variables are rejected for any method other than `custom`, 
 | Variable | Default | Rule |
 | --- | --- | --- |
 | `WAQT_LISTEN` | `127.0.0.1:8080` | `host:port`. The container image sets `0.0.0.0:8080` |
-| `WAQT_CORS_ORIGIN` | empty | empty sends no CORS header. Any value, including `*`, applies to `/api/*` only |
+| `WAQT_CORS_ORIGIN` | empty | empty sends no CORS header. Any value, including `*`, applies to `/api/*` only. No control characters |
 | `WAQT_METRICS` | `false` | `true` enables `/metrics` |
-| `WAQT_WIDGET_TITLE` | `Prayer Times` | at most 40 characters |
+| `WAQT_WIDGET_TITLE` | `Prayer Times` | at most 40 characters, no control characters |
+| `WAQT_API_COORD_DECIMALS` | `2` | 0 to 6. Decimals of latitude and longitude shown by the API (2 is about 1 km, 0 about 100 km). The calculation always uses the exact values |
 | `WAQT_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `WAQT_LOG_FORMAT` | `text` | `text` or `json` |
 
@@ -167,7 +170,7 @@ The angle and minute variables are rejected for any method other than `custom`, 
 | `WAQT_ICS_PRAYERS` | `fajr,dhuhr,asr,maghrib,isha` | comma-separated list of any of `imsak`, `fajr`, `sunrise`, `dhuhr`, `asr`, `sunset`, `maghrib`, `isha`, `midnight`; no duplicates |
 | `WAQT_ICS_EVENT_MINUTES` | `10` | 1 to 120 |
 | `WAQT_ICS_ALARM_MINUTES` | empty | up to 3 values, each 0 to 120 minutes before the event |
-| `WAQT_ICS_TOKEN`, `WAQT_ICS_TOKEN_FILE` | empty | **secret**. When set, `?token=` is required |
+| `WAQT_ICS_TOKEN`, `WAQT_ICS_TOKEN_FILE` | empty | **secret**. When set, `?token=` is required. Use at least 16 random characters (for example `openssl rand -hex 16`); `check-config` warns about shorter tokens, and about an unset token when `WAQT_LISTEN` is not loopback. Protects `/calendar.ics` only, not `/api/v1/*` |
 
 ### Notifications
 
@@ -180,7 +183,7 @@ Notifications are enabled exactly when at least one target is configured.
 | `WAQT_NTFY_URL`, `WAQT_NTFY_URL_FILE` | empty | **secret**. The topic URL works like a password. http or https |
 | `WAQT_NTFY_TOKEN`, `WAQT_NTFY_TOKEN_FILE` | empty | **secret**. Sent as a Bearer token |
 | `WAQT_DISCORD_WEBHOOK_URL`, `WAQT_DISCORD_WEBHOOK_URL_FILE` | empty | **secret**. http or https |
-| `WAQT_WEBHOOK_URL` | empty | http or https. Can also be set in the JSON file. `check-config` shows only its scheme and host |
+| `WAQT_WEBHOOK_URL`, `WAQT_WEBHOOK_URL_FILE` | empty | **secret** (it may embed credentials). http or https. Environment or `*_FILE` only, not the JSON file. `check-config` shows only its scheme and host |
 | `WAQT_WEBHOOK_TOKEN`, `WAQT_WEBHOOK_TOKEN_FILE` | empty | **secret**. Sent as a Bearer token |
 | `WAQT_STATE_FILE` | empty | path for the de-duplication state. Empty means in-memory only, so a restart can repeat a notification |
 
@@ -234,8 +237,8 @@ Day document, real output from `curl` against a running server for `2026-03-20` 
   },
   "location": {
     "name": "Mecca",
-    "latitude": 21.4225,
-    "longitude": 39.8262,
+    "latitude": 21.42,
+    "longitude": 39.83,
     "timezone": "Asia/Riyadh"
   },
   "method": "umm_al_qura",
@@ -269,9 +272,45 @@ existing events rather than duplicating them. Polar days are skipped.
 To subscribe in Google Calendar: choose **Other calendars**, then **+**, then **From URL**, and enter
 `https://<public-host>/calendar.ics?token=<WAQT_ICS_TOKEN>`.
 
+### Exposing the calendar safely
+
+`WAQT_ICS_TOKEN` protects `/calendar.ics` and nothing else. `/api/v1/*`, the web page, the widget and `/metrics` (if enabled) are
+unauthenticated, and the API reports your location (rounded to `WAQT_API_COORD_DECIMALS`, default 2 decimals). When a tunnel
+or reverse proxy makes Waqt reachable from the internet, forward only the feed path.
+
+Cloudflare Tunnel (`config.yml`), with a catch-all that answers 404 for everything else:
+
+```yaml
+ingress:
+  - hostname: waqt.example.com
+    path: ^/calendar\.ics$
+    service: http://127.0.0.1:8080
+  - service: http_status:404
+```
+
+Caddy:
+
+```
+waqt.example.com {
+    @feed path /calendar.ics
+    reverse_proxy @feed 127.0.0.1:8080
+    respond 404
+}
+```
+
+nginx:
+
+```
+location = /calendar.ics { proxy_pass http://127.0.0.1:8080; }
+location / { return 404; }
+```
+
+Also keep `WAQT_ICS_TOKEN` at 16 or more random characters, serve over HTTPS, and keep `WAQT_METRICS` off for public hosts.
+
 Caveats:
 
 - **Reachability.** Google's servers fetch the URL, so a LAN address will not work. Expose Waqt through a reverse proxy or a tunnel such as Cloudflare Tunnel.
+- **Exposure.** The token covers `/calendar.ics` only; the API and web page have no authentication. Follow [Exposing the calendar safely](#exposing-the-calendar-safely) so that only the feed is reachable from outside.
 - **Token.** Without `WAQT_ICS_TOKEN` anyone who finds the URL can read the feed. With it, the subscription URL itself is a secret. Do not paste it into public places.
 - **Refresh.** Google decides when it refetches subscribed calendars, and you cannot change that. Changes, including a new year or a changed location, can take many hours to appear. The project's notes put this at roughly 8 to 24 hours; check current Google documentation for the exact behaviour.
 - **Alarms.** Subscribed calendars do not reliably pass on alarms. Use the notifier (ntfy, Discord or webhook) for alerts that must arrive on time, and treat `VALARM` as a best-effort extra.
@@ -279,14 +318,14 @@ Caveats:
 ## Notifications
 
 Each channel sends one message per prayer and offset. Every send has a 10 s timeout and up to two retries
-(after 1 s and 3 s) on network errors and 5xx responses. Redirects are not followed.
+(after 1 s and 3 s) on network errors and 5xx responses. Redirects are not followed. Delivery is therefore at least once: if a request reached the target but its response was lost, the retry can produce a duplicate notification.
 
 - **ntfy.** Plain-text POST to the topic URL, with `Title`, `Tags: mosque` and `Priority: default` headers. A token adds `Authorization: Bearer`.
-- **Discord.** JSON `{"username":"Waqt","content":...}` to the webhook. A 429 response is honoured once, using its `retry_after`.
+- **Discord.** JSON `{"username":"Waqt","content":...,"allowed_mentions":{"parse":[]}}` to the webhook (mentions such as `@everyone` never ping). A 429 response is honoured once, using its `retry_after`.
 - **Generic webhook.** JSON `{"event":"prayer","prayer","time","minutes_before","location","hijri"}`. A token adds `Authorization: Bearer`.
 
 The scheduler checks yesterday, today and tomorrow. A trigger that is more than 90 s late (after a restart or a stall)
-is skipped. With `WAQT_STATE_FILE` set, the last fired time is saved atomically (temp file plus rename, mode 0600),
+is skipped. Triggers that share the same minute (for example Sunset and Maghrib) are all sent, once each. With `WAQT_STATE_FILE` set, the last fired time and the keys fired at that instant are saved atomically (temp file plus rename, mode 0600),
 and only when something fires. This keeps writes rare, which suits SD cards. A missing or corrupt state file starts
 fresh. Each attempt is logged with the channel name only, never the URL or token.
 

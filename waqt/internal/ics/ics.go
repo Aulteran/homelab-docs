@@ -26,7 +26,8 @@ type Options struct {
 	Prayers      []prayer.Prayer // which times become events, in output order
 	EventMinutes int             // event length; values < 1 become 10
 	AlarmMinutes []int           // one VALARM per entry, minutes before the event (0 = at start)
-	UIDSeed      string          // stable per-installation seed, e.g. "lat|lng|method|asr"
+	UIDSeed      string          // stable per-installation seed, e.g. "lat|lng|method|asr" with coordinates rounded
+	TZ           *time.Location  // X-WR-TIMEZONE; defaults to the first day's zone, else UTC
 	Now          time.Time       // DTSTAMP; the zero value uses the current time
 }
 
@@ -48,7 +49,9 @@ func Write(w io.Writer, days []prayer.Times, o Options) error {
 	seedHex := hex.EncodeToString(seed[:])[:12]
 
 	tz := "UTC"
-	if len(days) > 0 && days[0].Fajr.Location() != nil {
+	if o.TZ != nil {
+		tz = o.TZ.String()
+	} else if len(days) > 0 && days[0].Fajr.Location() != nil {
 		tz = days[0].Fajr.Location().String()
 	}
 

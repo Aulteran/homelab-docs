@@ -79,7 +79,7 @@ func TestNtfyTitleHeaderInjection(t *testing.T) {
 }
 
 func TestDiscordPayload(t *testing.T) {
-	var got map[string]string
+	var got map[string]any
 	var ct string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ct = r.Header.Get("Content-Type")
@@ -91,8 +91,14 @@ func TestDiscordPayload(t *testing.T) {
 	if err := n.Send(context.Background(), testMsg); err != nil {
 		t.Fatal(err)
 	}
-	if got["username"] != "Waqt" || !strings.Contains(got["content"], "Fajr time") || !strings.Contains(got["content"], testMsg.Body) {
+	content, _ := got["content"].(string)
+	if got["username"] != "Waqt" || !strings.Contains(content, "Fajr time") || !strings.Contains(content, testMsg.Body) {
 		t.Fatalf("payload %v", got)
+	}
+	am, ok := got["allowed_mentions"].(map[string]any)
+	parse, hasParse := am["parse"].([]any)
+	if !ok || !hasParse || len(parse) != 0 {
+		t.Fatalf("allowed_mentions must be {\"parse\":[]}, got %v", got["allowed_mentions"])
 	}
 	if !strings.HasPrefix(ct, "application/json") {
 		t.Fatal(ct)

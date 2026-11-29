@@ -73,6 +73,7 @@ func (a *app) handleICS(w http.ResponseWriter, r *http.Request) {
 		EventMinutes: a.cfg.ICSEventMinutes,
 		AlarmMinutes: a.cfg.ICSAlarmMinutes,
 		UIDSeed:      icsSeed(a),
+		TZ:           a.svc.TZ(),
 		Now:          now,
 	})
 	if err != nil {
@@ -89,6 +90,8 @@ func (a *app) handleICS(w http.ResponseWriter, r *http.Request) {
 
 // icsSeed is the stable per-installation UID seed: lat|lng|method|asr.
 func icsSeed(a *app) string {
-	f := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+	// Rounded to 2 decimals so the UIDs (a hash of this seed) cannot be
+	// brute-forced back to the exact coordinates.
+	f := func(v float64) string { return strconv.FormatFloat(roundCoord(v, 2), 'f', 2, 64) }
 	return f(a.cfg.Latitude) + "|" + f(a.cfg.Longitude) + "|" + a.cfg.Method + "|" + a.cfg.Asr
 }

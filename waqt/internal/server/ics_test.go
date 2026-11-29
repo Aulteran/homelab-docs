@@ -109,3 +109,23 @@ func TestICSTokenNeverLogged(t *testing.T) {
 		t.Errorf("expected request log lines, got:\n%s", out)
 	}
 }
+
+func TestICSUIDsDoNotDependOnExactCoordinates(t *testing.T) {
+	uids := func(lat, lng string) string {
+		h := icsHandler(t, map[string]string{"WAQT_LATITUDE": lat, "WAQT_LONGITUDE": lng}, nil)
+		var out []string
+		for _, l := range strings.Split(do(h, "GET", "/calendar.ics?days=1").Body.String(), "\r\n") {
+			if strings.HasPrefix(l, "UID:") {
+				out = append(out, l)
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+	a, b := uids("21.4225", "39.8262"), uids("21.4249", "39.8301")
+	if a == "" || a != b {
+		t.Errorf("UIDs must be identical for coordinates that round to the same 2 decimals:\n%s\n%s", a, b)
+	}
+	if c := uids("21.4625", "39.8262"); c == a {
+		t.Error("UIDs should differ for a different rounded location")
+	}
+}

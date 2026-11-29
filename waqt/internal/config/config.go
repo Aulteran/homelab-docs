@@ -62,6 +62,10 @@ type Config struct {
 	Metrics     bool   `json:"metrics"`
 	WidgetTitle string `json:"widget_title"`
 
+	// APICoordDecimals is how many decimals of latitude/longitude the API
+	// reveals (0..6, default 2, about 1 km); the exact point is never exposed.
+	APICoordDecimals int `json:"api_coord_decimals"`
+
 	ICSDays         int      `json:"ics_days"`
 	ICSPrayers      []string `json:"ics_prayers"`
 	ICSEventMinutes int      `json:"ics_event_minutes"`
@@ -69,7 +73,6 @@ type Config struct {
 
 	NotifyPrayers []string `json:"notify_prayers"`
 	NotifyBefore  []int    `json:"notify_before"`
-	WebhookURL    string   `json:"webhook_url"`
 	StateFile     string   `json:"state_file"`
 
 	LogLevel  string `json:"log_level"`
@@ -80,6 +83,7 @@ type Config struct {
 	NtfyURL           string `json:"-"`
 	NtfyToken         string `json:"-"`
 	DiscordWebhookURL string `json:"-"`
+	WebhookURL        string `json:"-"` // may embed credentials
 	WebhookToken      string `json:"-"`
 
 	// Warnings are non-fatal findings (for example a high latitude) for the
@@ -93,21 +97,22 @@ type Config struct {
 // longitude and timezone are required and therefore unset (NaN / empty).
 func Default() Config {
 	return Config{
-		Latitude:        math.NaN(),
-		Longitude:       math.NaN(),
-		Method:          "mwl",
-		Asr:             "standard",
-		HighLat:         "middle_of_night",
-		Listen:          "127.0.0.1:8080",
-		WidgetTitle:     "Prayer Times",
-		ICSDays:         30,
-		ICSPrayers:      []string{"fajr", "dhuhr", "asr", "maghrib", "isha"},
-		ICSEventMinutes: 10,
-		ICSAlarmMinutes: []int{},
-		NotifyPrayers:   []string{"fajr", "dhuhr", "asr", "maghrib", "isha"},
-		NotifyBefore:    []int{0},
-		LogLevel:        "info",
-		LogFormat:       "text",
+		Latitude:         math.NaN(),
+		Longitude:        math.NaN(),
+		Method:           "mwl",
+		Asr:              "standard",
+		HighLat:          "middle_of_night",
+		Listen:           "127.0.0.1:8080",
+		WidgetTitle:      "Prayer Times",
+		APICoordDecimals: 2,
+		ICSDays:          30,
+		ICSPrayers:       []string{"fajr", "dhuhr", "asr", "maghrib", "isha"},
+		ICSEventMinutes:  10,
+		ICSAlarmMinutes:  []int{},
+		NotifyPrayers:    []string{"fajr", "dhuhr", "asr", "maghrib", "isha"},
+		NotifyBefore:     []int{0},
+		LogLevel:         "info",
+		LogFormat:        "text",
 	}
 }
 
@@ -273,6 +278,7 @@ func (c *Config) Redacted() map[string]any {
 		"cors_origin":         c.CORSOrigin,
 		"metrics":             c.Metrics,
 		"widget_title":        c.WidgetTitle,
+		"api_coord_decimals":  c.APICoordDecimals,
 		"ics_days":            c.ICSDays,
 		"ics_prayers":         append([]string(nil), c.ICSPrayers...),
 		"ics_event_minutes":   c.ICSEventMinutes,

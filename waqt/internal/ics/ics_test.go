@@ -62,14 +62,14 @@ func golden(t *testing.T, name string, o Options) {
 func TestGoldenBasic(t *testing.T) {
 	golden(t, "basic.ics", Options{
 		Name: "Prayer Times - Mecca", Prayers: []prayer.Prayer{prayer.Fajr, prayer.Dhuhr, prayer.Asr, prayer.Maghrib, prayer.Isha},
-		EventMinutes: 10, UIDSeed: "21.4225|39.8262|umm_al_qura|standard", Now: stamp,
+		EventMinutes: 10, UIDSeed: "21.42|39.83|umm_al_qura|standard", Now: stamp,
 	})
 }
 
 func TestGoldenAlarms(t *testing.T) {
 	golden(t, "alarms.ics", Options{
 		Name: "Prayer Times - Mecca", Prayers: []prayer.Prayer{prayer.Fajr, prayer.Maghrib},
-		EventMinutes: 15, AlarmMinutes: []int{10, 0}, UIDSeed: "21.4225|39.8262|umm_al_qura|standard", Now: stamp,
+		EventMinutes: 15, AlarmMinutes: []int{10, 0}, UIDSeed: "21.42|39.83|umm_al_qura|standard", Now: stamp,
 	})
 }
 
@@ -182,5 +182,20 @@ func TestUIDStableAndSeeded(t *testing.T) {
 	}
 	if !strings.HasPrefix(uid(a), "UID:20260320-isha-") || !strings.HasSuffix(uid(a), "@waqt") || len(uid(a)) != len("UID:20260320-isha-")+12+len("@waqt") {
 		t.Errorf("uid format: %q", uid(a))
+	}
+}
+
+func TestTimezoneOptionWinsOverFirstDay(t *testing.T) {
+	oslo, err := time.LoadLocation("Europe/Oslo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A polar first day has no times, so days[0] carries no zone.
+	var buf bytes.Buffer
+	if err := Write(&buf, []prayer.Times{{}}, Options{TZ: oslo, Now: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "X-WR-TIMEZONE:Europe/Oslo\r\n") {
+		t.Errorf("missing configured zone:\n%s", buf.String())
 	}
 }

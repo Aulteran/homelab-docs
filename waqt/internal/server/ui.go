@@ -10,7 +10,7 @@ var webFS embed.FS
 
 // csp is the Content-Security-Policy for the UI: everything from this origin
 // only, no inline script or style.
-const csp = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
+const csp = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 // registerUI registers the embedded web UI. Only the listed files are served.
 func (a *app) registerUI() {

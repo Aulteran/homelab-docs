@@ -58,7 +58,12 @@ type Scheduler struct {
 	log  *slog.Logger
 
 	lastFired time.Time
-	warned    map[prayer.Date]bool
+	// firedAtLast holds the keys of triggers already sent whose fireAt equals
+	// lastFired. Together with lastFired it dedupes triggers that share an
+	// instant (for example sunset and maghrib, or imsak with a 10 minute
+	// offset and fajr with none).
+	firedAtLast map[string]bool
+	warned      map[prayer.Date]bool
 }
 
 type trigger struct {
@@ -85,7 +90,7 @@ func NewScheduler(svc *schedule.Service, ns []Notifier, o SchedulerOptions) *Sch
 	if len(o.Before) == 0 {
 		o.Before = []int{0}
 	}
-	return &Scheduler{svc: svc, ns: ns, opts: o, log: log, warned: map[prayer.Date]bool{}}
+	return &Scheduler{svc: svc, ns: ns, opts: o, log: log, warned: map[prayer.Date]bool{}, firedAtLast: map[string]bool{}}
 }
 
 // Run blocks until ctx is cancelled, firing notifications as they fall due.
@@ -107,7 +112,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 }
 
 func (s *Scheduler) loadState() {
-	last, err := loadState(s.opts.StatePath)
+	last, keys, err := loadState(s.opts.StatePath)
 	if err != nil {
 		s.log.Warn("notification state unusable, starting fresh", "error", err)
 		return
@@ -117,6 +122,10 @@ func (s *Scheduler) loadState() {
 		return
 	}
 	s.lastFired = last
+	s.firedAtLast = map[string]bool{}
+	for _, k := range keys {
+		s.firedAtLast[k] = true
+	}
 }
 
 // triggers builds the triggers for yesterday, today and tomorrow, sorted by
@@ -155,7 +164,7 @@ func (s *Scheduler) tick(ctx context.Context) time.Duration {
 	trigs := s.triggers(now)
 	fired := false
 	for _, t := range trigs {
-		if t.fireAt.After(now) || !t.fireAt.After(s.lastFired) {
+		if t.fireAt.After(now) || s.alreadyFired(t) {
 			continue
 		}
 		if now.Sub(t.fireAt) > s.opts.Grace {
@@ -165,11 +174,15 @@ func (s *Scheduler) tick(ctx context.Context) time.Duration {
 			break
 		}
 		s.fire(ctx, t)
-		s.lastFired = t.fireAt
+		if t.fireAt.After(s.lastFired) {
+			s.lastFired = t.fireAt
+			s.firedAtLast = map[string]bool{}
+		}
+		s.firedAtLast[t.key] = true
 		fired = true
 	}
 	if fired {
-		if err := saveState(s.opts.StatePath, s.lastFired); err != nil {
+		if err := saveState(s.opts.StatePath, s.lastFired, s.firedKeys()); err != nil {
 			s.log.Warn("cannot persist notification state", "error", err)
 		}
 	}
@@ -177,7 +190,7 @@ func (s *Scheduler) tick(ctx context.Context) time.Duration {
 	now = s.opts.Clock.Now()
 	wait := maxSleep
 	for _, t := range trigs {
-		if t.fireAt.After(now) && t.fireAt.After(s.lastFired) {
+		if t.fireAt.After(now) && !s.alreadyFired(t) {
 			if d := t.fireAt.Sub(now); d < wait {
 				wait = d
 			}
@@ -185,6 +198,28 @@ func (s *Scheduler) tick(ctx context.Context) time.Duration {
 		}
 	}
 	return wait
+}
+
+// alreadyFired reports whether t was sent: it fired before lastFired, or at
+// lastFired with its key recorded. A state file from an older version records
+// no keys, in which case everything at lastFired counts as sent.
+func (s *Scheduler) alreadyFired(t trigger) bool {
+	switch {
+	case t.fireAt.Before(s.lastFired):
+		return true
+	case t.fireAt.Equal(s.lastFired):
+		return len(s.firedAtLast) == 0 || s.firedAtLast[t.key]
+	}
+	return false
+}
+
+func (s *Scheduler) firedKeys() []string {
+	keys := make([]string, 0, len(s.firedAtLast))
+	for k := range s.firedAtLast {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func capitalize(s string) string {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -326,5 +327,33 @@ func TestNewHTTPServerTimeouts(t *testing.T) {
 	if s.ReadHeaderTimeout != 5*time.Second || s.ReadTimeout != 10*time.Second ||
 		s.WriteTimeout != 15*time.Second || s.IdleTimeout != 60*time.Second || s.MaxHeaderBytes != 16<<10 {
 		t.Errorf("unexpected server settings %+v", s)
+	}
+}
+
+func TestAPIRoundsCoordinates(t *testing.T) {
+	h := newTestHandler(t, testOpts{}, nil)
+	var d DayResponse
+	rec := do(h, "GET", "/api/v1/today")
+	decode(t, rec, &d)
+	if d.Location.Latitude != 21.42 || d.Location.Longitude != 39.83 {
+		t.Errorf("default must round to 2 decimals, got %v,%v", d.Location.Latitude, d.Location.Longitude)
+	}
+	if strings.Contains(rec.Body.String(), "21.4225") || strings.Contains(rec.Body.String(), "39.8262") {
+		t.Error("exact coordinates leaked in API body")
+	}
+}
+
+func TestRoundCoord(t *testing.T) {
+	for _, c := range []struct {
+		v    float64
+		dec  int
+		want float64
+	}{{21.4225, 2, 21.42}, {-0.004, 2, 0}, {39.8262, 0, 40}, {39.8262, 6, 39.8262}, {1.23456789, 9, 1.234568}, {1.5, -3, 2}} {
+		if got := roundCoord(c.v, c.dec); got != c.want {
+			t.Errorf("roundCoord(%v,%d) = %v, want %v", c.v, c.dec, got, c.want)
+		}
+	}
+	if math.Signbit(roundCoord(-0.004, 2)) {
+		t.Error("negative zero must be normalised")
 	}
 }

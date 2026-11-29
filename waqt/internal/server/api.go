@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -74,8 +75,8 @@ func BuildDay(cfg *config.Config, svc *schedule.Service, d prayer.Date) (DayResp
 			Year: h.Year, Formatted: h.String(),
 		},
 		Location: LocationInfo{
-			Name: cfg.LocationName, Latitude: cfg.Latitude,
-			Longitude: cfg.Longitude, Timezone: cfg.Timezone,
+			Name: cfg.LocationName, Latitude: roundCoord(cfg.Latitude, cfg.APICoordDecimals),
+			Longitude: roundCoord(cfg.Longitude, cfg.APICoordDecimals), Timezone: cfg.Timezone,
 		},
 		Method: cfg.Method,
 		Asr:    cfg.Asr,
@@ -263,4 +264,21 @@ func (a *app) handleFallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeError(w, http.StatusNotFound, "not found")
+}
+
+// roundCoord rounds a coordinate to decimals places (0..6) so the API never
+// reveals the exact observer position. Negative zero is normalised.
+func roundCoord(v float64, decimals int) float64 {
+	if decimals < 0 {
+		decimals = 0
+	}
+	if decimals > 6 {
+		decimals = 6
+	}
+	p := math.Pow(10, float64(decimals))
+	r := math.Round(v*p) / p
+	if r == 0 {
+		return 0
+	}
+	return r
 }

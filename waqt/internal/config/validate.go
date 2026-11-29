@@ -97,6 +97,14 @@ func (c *Config) validate() []error {
 		bad("WAQT_WIDGET_TITLE", "must be at most 40 characters (got %d)", utf8.RuneCountInString(c.WidgetTitle))
 	}
 
+	rangeI("WAQT_API_COORD_DECIMALS", c.APICoordDecimals, 0, 6)
+	if v, name := c.WidgetTitle, "WAQT_WIDGET_TITLE"; hasControl(v) {
+		bad(name, "must not contain control characters")
+	}
+	if hasControl(c.CORSOrigin) {
+		bad("WAQT_CORS_ORIGIN", "must not contain control characters")
+	}
+
 	// Calendar feed.
 	rangeI("WAQT_ICS_DAYS", c.ICSDays, 1, 366)
 	rangeI("WAQT_ICS_EVENT_MINUTES", c.ICSEventMinutes, 1, 120)
@@ -116,6 +124,8 @@ func (c *Config) validate() []error {
 	if c.WebhookURL != "" && !isHTTPURL(c.WebhookURL) {
 		bad("WAQT_WEBHOOK_URL", "must be an http or https URL")
 	}
+
+	c.warnToken()
 
 	// Logging.
 	oneOf("WAQT_LOG_LEVEL", c.LogLevel, []string{"debug", "info", "warn", "error"})
@@ -207,4 +217,39 @@ func minuteList(name string, mins []int) []error {
 		seen[m] = true
 	}
 	return errs
+}
+
+func hasControl(s string) bool {
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
+			return true
+		}
+	}
+	return false
+}
+
+// minTokenLen is the length below which WAQT_ICS_TOKEN draws a warning.
+const minTokenLen = 16
+
+// warnToken adds warnings about weak or missing calendar token protection.
+func (c *Config) warnToken() {
+	if c.ICSToken == "" {
+		if host, _, err := net.SplitHostPort(c.Listen); err == nil && !isLoopbackHost(host) {
+			c.Warnings = append(c.Warnings, fmt.Sprintf(
+				"WAQT_ICS_TOKEN is not set while WAQT_LISTEN (%s) is not loopback: /calendar.ics is open to anyone who can reach this address; the API is never token-protected, so restrict ingress to /calendar.ics (see README)", c.Listen))
+		}
+		return
+	}
+	if len(c.ICSToken) < minTokenLen {
+		c.Warnings = append(c.Warnings, fmt.Sprintf(
+			"WAQT_ICS_TOKEN is only %d characters; use at least %d (for example `openssl rand -hex 16`)", len(c.ICSToken), minTokenLen))
+	}
+}
+
+func isLoopbackHost(h string) bool {
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }
