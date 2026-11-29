@@ -59,3 +59,9 @@ All notable changes to Waqt are documented here. The format follows
   3 s timeout and exits 0/1 (for the container HEALTHCHECK).
 - `server.DayResponse` is now shared: `waqt times -json` emits the same typed document as the API, with keys in
   prayer order instead of alphabetical.
+- `internal/ics`: RFC 5545 writer (CRLF, rune-safe folding at 75 octets, TEXT escaping, UTC DTSTART/DTEND, stable
+  `UID`s, optional `VALARM`s, `REFRESH-INTERVAL`/`X-PUBLISHED-TTL` of 12 hours) with golden-file tests
+  (`go test ./internal/ics -update` regenerates `testdata/golden/*.ics`).
+- `GET /calendar.ics?days=N`: calendar feed of the configured prayers for today onward. `days` is bounded by
+  `WAQT_ICS_DAYS`; when `WAQT_ICS_TOKEN` is set, `?token=` is required and compared in constant time. Tokens and
+  query strings are never logged. Polar days are skipped.

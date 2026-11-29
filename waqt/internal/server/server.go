@@ -51,7 +51,7 @@ func New(d Deps) http.Handler {
 
 	a.registerAPI()
 	a.registerOps()
-	// Phase 8: a.registerICS()    ("GET /calendar.ics")
+	a.registerICS()
 	// Phase 9: a.registerWidget() ("GET /widget"), a.registerUI() ("GET /{$}" and static files)
 	a.mux.HandleFunc("/", a.handleFallback)
 
