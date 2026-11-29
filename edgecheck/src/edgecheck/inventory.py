@@ -31,14 +31,13 @@ def build_inventory(
     A dropped name adds one summary warning to ``warnings`` (the name itself is not echoed).
     """
     domains = [normalize_name(d) for d in cfg.domains]
-    invalid = 0
+    invalid_names: set[str] = set()
 
     def keep(name: str) -> bool:
-        nonlocal invalid
         if not name:
             return False
         if not is_valid_hostname(name):
-            invalid += 1
+            invalid_names.add(name)  # a set, so a name seen in several sources counts once
             return False
         if not _within(name, domains):
             return False
@@ -83,8 +82,8 @@ def build_inventory(
         if sh.expect_proxied is not None:
             host.expect_proxied = sh.expect_proxied
 
-    if invalid and warnings is not None:
-        warnings.append(f"skipped {invalid} name(s) that are not valid DNS hostnames")
+    if invalid_names and warnings is not None:
+        warnings.append(f"skipped {len(invalid_names)} name(s) that are not valid DNS hostnames")
 
     for host in hosts.values():
         host.records.sort(key=lambda r: (r.type, r.content, r.source))

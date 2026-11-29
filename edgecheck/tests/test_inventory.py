@@ -104,3 +104,12 @@ def test_static_hosts_expect_proxied_and_boundary() -> None:
 
 def test_empty() -> None:
     assert build_inventory([], make_config()).hosts == {}
+
+
+def test_invalid_name_seen_twice_is_counted_once() -> None:
+    bad = "evil.com/.example.com"
+    out = CollectorOutput(records=[rec(bad), rec(bad, "198.51.100.9")], proxy_hosts=[ph(2, bad)])
+    warnings: list[str] = []
+    inv = build_inventory([out], make_config(), warnings=warnings)
+    assert inv.hosts == {}
+    assert warnings == ["skipped 1 name(s) that are not valid DNS hostnames"]

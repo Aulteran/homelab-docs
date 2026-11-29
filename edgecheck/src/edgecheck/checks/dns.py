@@ -133,7 +133,7 @@ class PrivateIpPublished(HostCheck):
             if rec.type in _ADDRESS_TYPES:
                 add(
                     rec.content,
-                    f"{host.name} has a {rec.type} record pointing at non-public IP "
+                    f"{host.name} has an {rec.type} record pointing at non-public IP "
                     f"{_norm(rec.content)}. {self.remediation}",
                     {"ip": _norm(rec.content), "record": f"{rec.type} {rec.name}", "via": "record"},
                 )
