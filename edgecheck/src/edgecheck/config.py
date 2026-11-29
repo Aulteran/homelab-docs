@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -10,12 +11,31 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
 
-from edgecheck.models import FailOn, Severity
+from edgecheck.models import FailOn, Severity, is_valid_hostname
 from edgecheck.redact import redact, register_secret
 
 
 class ConfigError(Exception):
     """A configuration problem. The message is user-friendly and already redacted."""
+
+
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def _clean_token(raw: str, origin: str) -> str:
+    """Strip a BOM/whitespace from a Cloudflare token and check it looks like one.
+
+    The value is never echoed: an invalid token may still be a real secret (for example with a
+    stray character) and must not end up in an error message or traceback.
+    """
+    value = raw.replace("\ufeff", "").strip()
+    if value and not _TOKEN_RE.fullmatch(value):
+        raise ConfigError(
+            f"the Cloudflare API token from {origin} contains characters that are not valid in a "
+            "token (expected only letters, digits, '-' and '_'); check for stray quotes or "
+            "an encoding problem"
+        )
+    return value
 
 
 class _Strict(BaseModel):
@@ -35,6 +55,8 @@ class NpmSource(_Strict):
     identity_env: str = "NPM_IDENTITY"
     secret_env: str = "NPM_SECRET"  # noqa: S105
     verify_tls: bool = True
+    # NPM credentials are sent in clear text over http:// to non-local hosts; refuse unless true.
+    allow_insecure_http: bool = False
 
 
 class StaticRecord(_Strict):
@@ -76,9 +98,9 @@ class Thresholds(_Strict):
 
 
 class ScanConfig(_Strict):
-    concurrency: int = Field(default=8, ge=1)
-    per_host: int = Field(default=2, ge=1)
-    timeout: float = Field(default=8.0, gt=0)
+    concurrency: int = Field(default=8, ge=1, le=64)
+    per_host: int = Field(default=2, ge=1, le=8)
+    timeout: float = Field(default=8.0, gt=0, le=60)
     resolvers: list[str] = Field(default_factory=lambda: ["1.1.1.1", "9.9.9.9"])  # or ["system"]
     fail_on: Severity | Literal["never"] = Severity.MEDIUM
 
@@ -107,6 +129,14 @@ class EdgecheckConfig(_Strict):
     scan: ScanConfig = Field(default_factory=ScanConfig)
     baseline: str = ".edgecheck-baseline.yaml"
 
+    @field_validator("domains", mode="after")
+    @classmethod
+    def _valid_domains(cls, v: list[str]) -> list[str]:
+        for domain in v:
+            if not is_valid_hostname(domain.strip().lower().rstrip(".")) or domain.startswith("*"):
+                raise ValueError("domains must be plain DNS names such as example.com")
+        return v
+
     @property
     def fail_on(self) -> FailOn:
         return self.scan.fail_on
@@ -114,14 +144,19 @@ class EdgecheckConfig(_Strict):
     def cloudflare_token(self) -> SecretStr | None:
         """Read the Cloudflare token lazily (env var first, then token_file)."""
         src = self.sources.cloudflare
-        value = os.environ.get(src.token_env, "").strip()
+        value = _clean_token(os.environ.get(src.token_env, ""), f"${src.token_env}")
         if not value and src.token_file:
             try:
-                value = Path(src.token_file).expanduser().read_text(encoding="utf-8").strip()
+                raw = Path(src.token_file).expanduser().read_text(encoding="utf-8")
             except OSError as exc:
                 raise ConfigError(
                     f"cannot read Cloudflare token_file {src.token_file!r}: {exc.strerror}"
                 ) from exc
+            except UnicodeDecodeError:
+                raise ConfigError(
+                    f"Cloudflare token_file {src.token_file!r} is not valid UTF-8 text"
+                ) from None
+            value = _clean_token(raw, f"token_file {src.token_file!r}")
         if not value:
             return None
         register_secret(value)
@@ -199,6 +234,7 @@ sources:
     identity_env: NPM_IDENTITY
     secret_env: NPM_SECRET
     verify_tls: true
+    allow_insecure_http: false        # true permits http:// to a non-local NPM (not advised)
   static:
     hosts: []
     # - name: app.example.com

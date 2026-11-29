@@ -125,6 +125,17 @@ def _plain_http_warning(url: str) -> str | None:
     )
 
 
+def _insecure_http_refusal(src_allows: bool, warning: str | None) -> str | None:
+    """Warning text if plain http was explicitly allowed; raise if it was not."""
+    if warning is None or src_allows:
+        return warning
+    raise CollectorError(
+        "refusing to send NPM credentials over plain http to a non-local host; use an https:// "
+        "URL (or a LAN/Tailscale address), or set sources.npm.allow_insecure_http: true to "
+        "override at your own risk"
+    )
+
+
 class NpmCollector:
     name = "npm"
 
@@ -141,7 +152,10 @@ class NpmCollector:
                 f"${src.secret_env} or disable the npm source"
             )
         out = CollectorOutput()
-        if warning := _plain_http_warning(creds.url):
+        warning = _insecure_http_refusal(
+            self._cfg.sources.npm.allow_insecure_http, _plain_http_warning(creds.url)
+        )
+        if warning:
             out.warnings.append(warning)
         if self._cfg.sources.npm.verify_tls:
             await self._collect_with(self._client, creds, out)

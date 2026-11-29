@@ -13,7 +13,11 @@ from edgecheck.probes.base import HttpResponseInfo, Probes, TlsInfo
 
 
 class Throttle:
-    """Global and per-host concurrency limits: `async with throttle.slot(host)`."""
+    """Global and per-target concurrency limits: `async with throttle.slot(target)`.
+
+    ``target`` should be the address actually being connected to (the IP) whenever it is known,
+    so several hostnames that share one origin cannot multiply the load on it.
+    """
 
     def __init__(self, global_limit: int = 8, per_host_limit: int = 2) -> None:
         if global_limit < 1 or per_host_limit < 1:
@@ -69,7 +73,7 @@ class _CachedTls:
         self, hostname: str, port: int = 443, *, address: str | None = None
     ) -> TlsInfo:
         async def call() -> TlsInfo:
-            async with self._throttle.slot(hostname):
+            async with self._throttle.slot(address or hostname):
                 return await self._inner.tls.inspect(hostname, port, address=address)
 
         result: TlsInfo = await self._memo.get(("tls", hostname, port, address), call)
@@ -79,7 +83,7 @@ class _CachedTls:
         self, hostname: str, port: int = 443, *, address: str | None = None
     ) -> bool | None:
         async def call() -> bool | None:
-            async with self._throttle.slot(hostname):
+            async with self._throttle.slot(address or hostname):
                 return await self._inner.tls.accepts_legacy(hostname, port, address=address)
 
         result: bool | None = await self._memo.get(("legacy", hostname, port, address), call)
@@ -96,7 +100,7 @@ class _CachedHttp:
         host = _url_host(url)
 
         async def call() -> HttpResponseInfo:
-            async with self._throttle.slot(host):
+            async with self._throttle.slot(connect_ip or host):
                 return await self._inner.http.fetch(
                     url, connect_ip=connect_ip, follow_redirects=follow_redirects
                 )

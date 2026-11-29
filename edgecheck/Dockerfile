@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # Build stage: produce wheels for edgecheck and all of its runtime dependencies.
+# Supply chain: tags are used for readability; for reproducible builds pin both base images
+# by digest (python:3.13-slim@sha256:<digest>) and bump them deliberately.
 FROM python:3.13-slim AS build
 
 ENV PIP_NO_CACHE_DIR=1 \

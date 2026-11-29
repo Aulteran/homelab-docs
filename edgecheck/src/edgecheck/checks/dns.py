@@ -11,7 +11,13 @@ from edgecheck.models import DnsRecord, Finding, Host, Severity
 
 _ADDRESS_TYPES = ("A", "AAAA")
 _PRIVATE_CLASSES = frozenset(
-    {IpClass.PRIVATE, IpClass.CGNAT_TAILSCALE, IpClass.LOOPBACK, IpClass.LINK_LOCAL}
+    {
+        IpClass.PRIVATE,
+        IpClass.CGNAT_TAILSCALE,
+        IpClass.LOOPBACK,
+        IpClass.LINK_LOCAL,
+        IpClass.RESERVED,
+    }
 )
 
 
@@ -54,7 +60,7 @@ class OriginExposed(HostCheck):
                 return
             is_home = nip in home
             if is_home:
-                message += " This is one of your configured home IPs."
+                message += " Severity raised to critical by your IP policy."
             found[nip] = self.finding(
                 host.name,
                 message,

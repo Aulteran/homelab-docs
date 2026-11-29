@@ -41,7 +41,7 @@ def build_probes(cfg: EdgecheckConfig) -> Probes:
         Probes(
             dns=DnspythonResolver.from_config(cfg.scan.resolvers, t),
             tls=SslTlsProbe(t),
-            http=HttpxProbe(make_http_client(t)),
+            http=HttpxProbe(make_http_client(t), total_timeout=max(2 * t, 5.0)),
             ports=TcpPortProbe(),
         ),
         Throttle(cfg.scan.concurrency, cfg.scan.per_host),
@@ -170,7 +170,8 @@ async def run_scan(
     """Collect the inventory, run every check and apply the baseline."""
     started = now or datetime.now(UTC)
     outputs = await _collect(collectors)
-    inventory = build_inventory(outputs, cfg)
+    inventory_warnings: list[str] = []
+    inventory = build_inventory(outputs, cfg, inventory_warnings)
     ctx = CheckContext(
         config=cfg,
         probes=probes,
@@ -192,7 +193,7 @@ async def run_scan(
                 coros.append(_run_host_check(check, host, ctx))
     results = list(await asyncio.gather(*coros))
 
-    warnings = [redact(w) for out in outputs for w in out.warnings]
+    warnings = [redact(w) for out in outputs for w in out.warnings] + inventory_warnings
     if baseline is not None:
         flat = [f for r in results for f in r.findings]
         applied, base_warnings = baseline.apply(flat, ctx.now)

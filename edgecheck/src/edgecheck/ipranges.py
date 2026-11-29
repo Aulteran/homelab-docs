@@ -30,6 +30,7 @@ class IpClass(StrEnum):
     LOOPBACK = "loopback"
     LINK_LOCAL = "link_local"
     PUBLIC = "public"
+    RESERVED = "reserved"  # multicast, broadcast, 240/4, benchmarking, NAT64 internals, ...
     INVALID = "invalid"
 
 
@@ -49,6 +50,26 @@ _PRIVATE = _nets(
     "0.0.0.0/8",
     "::/128",
 )
+
+
+# RFC 5737 / RFC 3849 documentation ranges are not globally routable, but the project's own
+# fixtures (and most users' examples) use them as stand-ins for real public addresses, so they
+# deliberately keep classifying as PUBLIC.
+_DOC_RANGES = _nets("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32")
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_SIXTOFOUR = ipaddress.ip_network("2002::/16")
+
+
+def _unwrap(addr: IPAddress) -> IPAddress:
+    """Return the IPv4 address embedded in IPv4-mapped, NAT64 (64:ff9b::/96) or 6to4 IPv6."""
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return addr.ipv4_mapped
+        if addr in _NAT64:
+            return ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+        if addr in _SIXTOFOUR:
+            return ipaddress.IPv4Address((int(addr) >> 80) & 0xFFFFFFFF)
+    return addr
 
 
 def _parse_ip(ip: str) -> IPAddress | None:
@@ -132,11 +153,16 @@ _bundled_cache: CloudflareRanges | None = None
 
 
 def classify_ip(ip: str, cf: CloudflareRanges | None = None) -> IpClass:
-    """Classify an IP string. Uses the bundled Cloudflare ranges unless `cf` is given."""
+    """Classify an IP string. Uses the bundled Cloudflare ranges unless `cf` is given.
+
+    IPv4-mapped, NAT64 and 6to4 IPv6 addresses are classified by the IPv4 address they embed.
+    Anything that is not globally routable (and not a documentation range) is non-public.
+    """
     global _bundled_cache
-    addr = _parse_ip(ip)
-    if addr is None:
+    parsed = _parse_ip(ip)
+    if parsed is None:
         return IpClass.INVALID
+    addr = _unwrap(parsed)
     if _in_any(addr, _LOOPBACK):
         return IpClass.LOOPBACK
     if _in_any(addr, _LINK_LOCAL):
@@ -149,6 +175,10 @@ def classify_ip(ip: str, cf: CloudflareRanges | None = None) -> IpClass:
         if _bundled_cache is None:
             _bundled_cache = CloudflareRanges.bundled()
         cf = _bundled_cache
-    if cf.contains(ip):
+    if cf.contains(str(addr)):
         return IpClass.CLOUDFLARE
+    if _in_any(addr, _DOC_RANGES):
+        return IpClass.PUBLIC
+    if addr.is_multicast or not addr.is_global:
+        return IpClass.RESERVED
     return IpClass.PUBLIC

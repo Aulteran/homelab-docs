@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import ssl
 from urllib.parse import urljoin
 
@@ -12,6 +13,7 @@ from edgecheck.probes.base import HttpResponseInfo
 
 SNIPPET_BYTES = 4096
 MAX_REDIRECTS = 3
+DEFAULT_TOTAL_TIMEOUT = 20.0
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 
@@ -21,7 +23,9 @@ def make_http_client(timeout: float = 8.0) -> httpx.AsyncClient:
         verify=True,
         timeout=timeout,
         follow_redirects=False,
-        headers={"User-Agent": f"edgecheck/{__version__}"},
+        # identity: never ask for compressed bodies, so a hostile server cannot send a
+        # decompression bomb that expands inside the snippet reader.
+        headers={"User-Agent": f"edgecheck/{__version__}", "Accept-Encoding": "identity"},
     )
 
 
@@ -35,10 +39,37 @@ def _is_tls_error(exc: BaseException | None) -> bool:
     return False
 
 
+def _origin(url: str) -> tuple[str, str, int]:
+    """(scheme, host, effective port) of ``url``; raises httpx.InvalidURL when malformed."""
+    parsed = httpx.URL(url)
+    scheme = parsed.scheme.lower()
+    port = parsed.port if parsed.port is not None else (443 if scheme == "https" else 80)
+    return scheme, parsed.host.lower(), port
+
+
+def _may_follow(current: str, target: str) -> bool:
+    """Same origin, or the canonical http:// -> https:// (port 443) upgrade of the same host.
+
+    Never off-host, never an https -> http downgrade and never a port the inventory did not
+    choose: targets come only from our own inventory.
+    """
+    here, there = _origin(current), _origin(target)
+    if here == there:
+        return True
+    return here[0] == "http" and there == ("https", here[1], 443)
+
+
 class HttpxProbe:
-    def __init__(self, client: httpx.AsyncClient, *, max_redirects: int = MAX_REDIRECTS) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        *,
+        max_redirects: int = MAX_REDIRECTS,
+        total_timeout: float = DEFAULT_TOTAL_TIMEOUT,
+    ) -> None:
         self._client = client
         self._max_redirects = max_redirects
+        self._total_timeout = total_timeout
 
     async def aclose(self) -> None:
         """Close the underlying httpx client."""
@@ -46,6 +77,18 @@ class HttpxProbe:
 
     async def fetch(
         self, url: str, *, connect_ip: str | None = None, follow_redirects: bool = False
+    ) -> HttpResponseInfo:
+        """Fetch ``url`` under one overall deadline (slow-drip servers cannot stall the scan)."""
+        try:
+            async with asyncio.timeout(self._total_timeout):
+                return await self._fetch_chain(
+                    url, connect_ip=connect_ip, follow_redirects=follow_redirects
+                )
+        except TimeoutError:
+            return HttpResponseInfo(url=url, status=None, headers={}, error="timeout")
+
+    async def _fetch_chain(
+        self, url: str, *, connect_ip: str | None, follow_redirects: bool
     ) -> HttpResponseInfo:
         current = url
         hops = 0
@@ -59,9 +102,12 @@ class HttpxProbe:
                 or hops >= self._max_redirects
             ):
                 return info
-            target = urljoin(current, info.location)
-            if httpx.URL(target).host.lower() != httpx.URL(current).host.lower():
-                return info  # never follow off-host: targets come only from our own inventory
+            try:
+                target = urljoin(current, info.location)
+                if not _may_follow(current, target):
+                    return info
+            except (httpx.InvalidURL, ValueError):
+                return info
             current = target
             hops += 1
 

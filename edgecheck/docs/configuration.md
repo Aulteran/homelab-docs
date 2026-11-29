@@ -63,6 +63,7 @@ Reads proxy hosts and certificates from Nginx Proxy Manager.
 | `identity_env` | string | `NPM_IDENTITY` | Variable that holds the NPM user identity. |
 | `secret_env` | string | `NPM_SECRET` | Variable that holds the NPM password. |
 | `verify_tls` | bool | `true` | Verify NPM's TLS certificate. Set `false` only for a self-signed LAN certificate; edgecheck then warns on every run. |
+| `allow_insecure_http` | bool | `false` | NPM credentials are never sent over plain `http://` to a non-local host (anything other than `localhost`, loopback, private, CGNAT/Tailscale or link-local addresses): the run fails with exit code `2`. Set `true` to override at your own risk; edgecheck then warns on every run. |
 
 If any of the three variables is empty, the NPM collector fails with exit code `2`.
 
@@ -124,9 +125,9 @@ needs `--ports`, and the NPM checks need `sources.npm.enabled: true`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `concurrency` | integer ≥ 1 | `8` | Maximum concurrent probe operations overall. Override per run with `--concurrency`. |
-| `per_host` | integer ≥ 1 | `2` | Maximum concurrent probe operations against one host. |
-| `timeout` | number > 0 | `8.0` | Seconds before a DNS, TLS or HTTP probe gives up. Override with `--timeout`. The port probe always uses 2 seconds. |
+| `concurrency` | integer 1 to 64 | `8` | Maximum concurrent probe operations overall. Override per run with `--concurrency`. |
+| `per_host` | integer 1 to 8 | `2` | Maximum concurrent probe operations against one target: the connect IP when one is known (so several names behind one origin share the limit), otherwise the host name. |
+| `timeout` | number > 0 and ≤ 60 | `8.0` | Seconds before a DNS, TLS or HTTP probe gives up. Override with `--timeout`. The port probe always uses 2 seconds. Each HTTP fetch also has an overall deadline of twice this value (minimum 5 seconds). |
 | `resolvers` | list of IP addresses, or `["system"]` | `["1.1.1.1", "9.9.9.9"]` | DNS resolvers used for public resolution. Public resolvers avoid split-horizon DNS, which can hide exposure from a LAN. `["system"]` uses the operating system's resolver. |
 | `fail_on` | severity or `never` | `medium` | Exit `1` when an active finding is at or above this level. Severities, lowest to highest: `info`, `low`, `medium`, `high`, `critical`. Case-insensitive. The `--fail-on` flag overrides it. |
 
@@ -139,6 +140,8 @@ edgecheck reads these names by default. Each one can be renamed in the config.
 | `CLOUDFLARE_API_TOKEN` | `sources.cloudflare` | Read-only Cloudflare token. |
 | `NPM_URL`, `NPM_IDENTITY`, `NPM_SECRET` | `sources.npm` | Nginx Proxy Manager connection. |
 | `EDGECHECK_HOME_IPS` | `policy` | Comma-separated home IPs. |
+
+The Cloudflare token may contain only letters, digits, `-` and `_`; a UTF-8 byte-order mark and surrounding whitespace are stripped. Anything else is rejected with a configuration error that does not echo the value.
 
 ## Full example
 

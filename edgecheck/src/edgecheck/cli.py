@@ -7,7 +7,9 @@ Machine output goes to stdout (or ``-o``); progress and warnings go to stderr.
 from __future__ import annotations
 
 import asyncio
+import errno
 import io
+import os
 from pathlib import Path
 from typing import Annotated, Literal, NoReturn
 
@@ -23,7 +25,7 @@ from edgecheck.collectors import CollectorError, build_collectors, make_api_clie
 from edgecheck.config import STARTER_CONFIG, ConfigError, EdgecheckConfig, load_config
 from edgecheck.engine import build_probes, close_probes, run_scan, select_checks
 from edgecheck.ipranges import CloudflareRanges
-from edgecheck.models import FailOn, ScanReport, Severity
+from edgecheck.models import FailOn, ScanReport, Severity, mask_report_ips
 from edgecheck.redact import redact
 from edgecheck.reporters import FORMATS, get_reporter, render_terminal
 
@@ -32,6 +34,9 @@ app = typer.Typer(
     help="Audit the public edge of domains you own.",
     no_args_is_help=True,
     add_completion=False,
+    # Rich tracebacks print local variables, which would include API tokens and passwords.
+    pretty_exceptions_enable=False,
+    pretty_exceptions_show_locals=False,
 )
 
 EXIT_USAGE = 2
@@ -124,6 +129,7 @@ def _execute(
     concurrency: int | None = None,
     timeout: float | None = None,
     verbose: bool = False,
+    redact_ips: bool = False,
 ) -> tuple[EdgecheckConfig, ScanReport]:
     """Load config, run the scan; every expected failure becomes exit code 2."""
     try:
@@ -154,6 +160,11 @@ def _execute(
         )
     except (ConfigError, CollectorError) as exc:
         _die(str(exc))
+    except Exception as exc:
+        # Never let a traceback (and the locals/messages in it) leak credentials.
+        _die(f"unexpected {type(exc).__name__} during scan (details withheld to protect secrets)")
+    if redact_ips:
+        report = mask_report_ips(report)
     if verbose:
         err = _err()
         err.print(
@@ -204,9 +215,18 @@ def scan(
         bool, typer.Option("--no-baseline", help="Ignore the baseline.")
     ] = False,
     concurrency: Annotated[
-        int | None, typer.Option(min=1, help="Override scan.concurrency.")
+        int | None, typer.Option(min=1, max=64, help="Override scan.concurrency.")
     ] = None,
-    timeout: Annotated[float | None, typer.Option(min=0.1, help="Override scan.timeout.")] = None,
+    timeout: Annotated[
+        float | None, typer.Option(min=0.1, max=60, help="Override scan.timeout.")
+    ] = None,
+    redact_ips: Annotated[
+        bool,
+        typer.Option(
+            "--redact-ips",
+            help="Replace every IP address in the output with a placeholder such as [ip-1].",
+        ),
+    ] = False,
     verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Log to stderr.")] = False,
 ) -> None:
     """Scan the domains in the config and report findings."""
@@ -234,6 +254,7 @@ def scan(
         concurrency=concurrency,
         timeout=timeout,
         verbose=verbose,
+        redact_ips=redact_ips,
     )
 
     if reporter is not None:
@@ -252,11 +273,21 @@ def scan(
     raise typer.Exit(report.exit_code(threshold if threshold is not None else cfg.fail_on))
 
 
-def _write_output(path: Path, text: str) -> None:
+def _write_text(path: Path, text: str) -> None:
+    """Write ``text`` to ``path`` without ever following a symlink at the final component."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_TRUNC
     try:
-        path.write_text(text, encoding="utf-8")
+        fd = os.open(path, flags, 0o666)
     except OSError as exc:
+        if exc.errno == errno.ELOOP or path.is_symlink():
+            _die(f"refusing to write through a symlink: {path}")
         _die(f"cannot write {path}: {exc.strerror}")
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def _write_output(path: Path, text: str) -> None:
+    _write_text(path, text)
 
 
 @app.command()
@@ -269,10 +300,7 @@ def init(
     """Write a starter edgecheck.yaml."""
     if path.exists() and not force:
         _die(f"{path} already exists (use --force to overwrite)")
-    try:
-        path.write_text(STARTER_CONFIG, encoding="utf-8")
-    except OSError as exc:
-        _die(f"cannot write {path}: {exc.strerror}")
+    _write_text(path, STARTER_CONFIG)
     typer.echo(f"Wrote {path}. Edit `domains`, then run: edgecheck scan -c {path}")
 
 
@@ -352,11 +380,9 @@ def baseline(
     try:
         current = Baseline() if overwrite else Baseline.load(path)
         added = current.merge_from(report.active_findings())
-        path.write_text(current.dump(), encoding="utf-8")
     except ConfigError as exc:
         _die(str(exc))
-    except OSError as exc:
-        _die(f"cannot write {path}: {exc.strerror}")
+    _write_text(path, current.dump())
     typer.echo(
         f"Wrote {path}: {added} new entr{'y' if added == 1 else 'ies'}. "
         "Replace each TODO reason before committing."

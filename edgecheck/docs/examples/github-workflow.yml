@@ -2,8 +2,19 @@
 #
 # Copy to .github/workflows/edgecheck.yml in your own repository, then store a
 # read-only Cloudflare token (Zone:Read + DNS:Read) as the repository secret
-# CLOUDFLARE_API_TOKEN. Findings appear in the Security tab (code scanning) and
-# in the run's step summary.
+# CLOUDFLARE_API_TOKEN. Findings appear in the Security tab (code scanning).
+#
+# PRIVACY: edgecheck reports contain origin IP addresses, private addresses and internal
+# upstream names. Anyone who can read a public repository can read its workflow logs,
+# artifacts and step summaries, so this workflow
+#   * never writes the report to $GITHUB_STEP_SUMMARY,
+#   * masks every IP address in the SARIF it uploads (--redact-ips),
+#   * is meant for PRIVATE repositories (code scanning results are only visible to people
+#     with access to the repository; on a public repository they are public).
+#
+# SUPPLY CHAIN: replace every <placeholder> below. Pin third-party actions to the full
+# commit SHA of the release you reviewed (keep the version in a trailing comment) and pin
+# the edgecheck install to a tag or commit SHA, never to a moving branch.
 name: edgecheck scan
 
 on:
@@ -19,28 +30,26 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    # No job-level env: the token is handed only to the step that scans.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@<full-commit-sha> # v4.x.y
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@<full-commit-sha> # v5.x.y
         with:
           python-version: "3.13"
 
-      - name: Install edgecheck
-        run: pipx install "git+https://github.com/Aulteran/homelab-docs#subdirectory=edgecheck"
-
-      - name: Write markdown summary
-        run: edgecheck scan -c edgecheck.yaml -f markdown --fail-on never >> "$GITHUB_STEP_SUMMARY"
+      - name: Install edgecheck (pinned)
+        run: pipx install "git+https://github.com/Aulteran/homelab-docs@<tag-or-sha>#subdirectory=edgecheck"
 
       - name: Scan and write SARIF
-        run: edgecheck scan -c edgecheck.yaml -f sarif -o edgecheck.sarif --fail-on high
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: edgecheck scan -c edgecheck.yaml -f sarif -o edgecheck.sarif --redact-ips --fail-on high
 
       - name: Upload SARIF to code scanning
         if: always() && hashFiles('edgecheck.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@<full-commit-sha> # v3.x.y
         with:
           sarif_file: edgecheck.sarif

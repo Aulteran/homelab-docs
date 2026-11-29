@@ -21,3 +21,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add the JSON, Markdown (escaped for GitHub step summaries), SARIF 2.1.0 and self-contained HTML reporters with golden-file tests (`UPDATE_GOLDEN=1` regenerates); `-f json|markdown|sarif|html` now work.
 - Add a multi-stage non-root Dockerfile (python:3.13-slim, uid 10001), a `.dockerignore`, a repo-root CI workflow (lint, test matrix, sdist/wheel and image build), and an example `workflow_dispatch` scan workflow with SARIF upload and a step summary.
 - Add the user-facing documentation: a full README (install, quick start, Cloudflare and NPM setup, checks table, baseline workflow, CI usage, exit codes, ethics and scope), `docs/configuration.md`, the generated `docs/checks.md`, `CONTRIBUTING.md` and `SECURITY.md`.
+
+### Security
+
+Hardening from an independent security review, before the first release:
+
+- Probes only connect to publicly routable addresses (public or Cloudflare). DNS answers that are loopback, private, link-local, multicast or otherwise reserved are skipped, so a hostile CNAME cannot aim TLS/HTTP probes at internal services or cloud metadata. `classify_ip` unwraps IPv4-mapped, NAT64 and 6to4 addresses and has a new `reserved` class; documentation ranges still classify as public.
+- Reports contain origin IPs: add `scan --redact-ips` (masks IPs in every format, including fingerprints), stop labelling findings as "home IP", drop the `$GITHUB_STEP_SUMMARY` step from the example workflow and warn in the README that reports must not be posted publicly.
+- The example workflow scopes the Cloudflare token to the scan step and installs from a pinned tag or commit with SHA-pinned actions (placeholders).
+- Secrets: pretty (locals-printing) tracebacks are disabled, unexpected errors print the exception type only, the typer floor is raised, and Cloudflare tokens are BOM/whitespace-stripped and validated without echoing them.
+- Terminal escape injection: control characters, ANSI/OSC sequences and bidi overrides are stripped, and lengths capped, on every finding, warning and detail string.
+- HTTP probe: overall per-fetch deadline, `Accept-Encoding: identity`, redirects must keep scheme, host and port (only the canonical http to https upgrade is followed), and malformed redirect targets are handled.
+- Hostnames from collectors and the config are validated; invalid names are dropped with a warning.
+- Throttling is per connect IP rather than per hostname, and `scan.concurrency` (64), `scan.per_host` (8) and `scan.timeout` (60) are bounded.
+- NPM credentials are refused over plain http to non-local hosts unless `sources.npm.allow_insecure_http: true`.
+- `-o`, `baseline` and `init` refuse to write through a symlink. Docker and CI base images stay on tags (digest pinning is noted in comments).

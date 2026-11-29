@@ -17,6 +17,8 @@ defaults:
   run:
     working-directory: edgecheck
 
+# Supply chain note: actions are referenced by version tag for readability. For a hardened setup,
+# pin each `uses:` to a full commit SHA (with the tag in a comment) and keep Dependabot enabled.
 jobs:
   lint:
     name: Lint and type check

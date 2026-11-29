@@ -5,17 +5,24 @@ from __future__ import annotations
 from typing import ClassVar
 
 from edgecheck.checks.base import CheckContext, HostCheck, SkipCheck, register
+from edgecheck.ipranges import IpClass, classify_ip
 from edgecheck.models import Finding, Host, Severity
 from edgecheck.probes.base import TlsInfo
+
+_PROBEABLE_CLASSES = frozenset({IpClass.PUBLIC, IpClass.CLOUDFLARE})
 
 _INVALID_KINDS = frozenset({"expired", "hostname_mismatch", "untrusted"})
 
 
 async def probe_address(host: Host, ctx: CheckContext) -> str:
-    """First public IP of ``host`` (IPv4 preferred); skips the check when there is none."""
+    """First publicly routable IP of ``host`` (IPv4 preferred); skips the check otherwise.
+
+    DNS answers are attacker-influenced (a CNAME can point at 169.254.169.254 or RFC 1918
+    space), so only PUBLIC and Cloudflare addresses are ever probed.
+    """
     if not ctx.probe_enabled:
         raise SkipCheck("probing disabled")
-    ips = await ctx.public_ips(host)
+    ips = [ip for ip in await ctx.public_ips(host) if classify_ip(ip, ctx.cf) in _PROBEABLE_CLASSES]
     if not ips:
         raise SkipCheck("does not resolve publicly")
     return ips[0]

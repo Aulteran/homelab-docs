@@ -177,7 +177,7 @@ async def test_missing_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
 )
 async def test_plain_http_warning(monkeypatch: pytest.MonkeyPatch, url: str, warns: bool) -> None:
     monkeypatch.setenv("NPM_URL", url)
-    c = cfg()
+    c = cfg(allow_insecure_http=True)
     with respx.mock() as router:
         router.post(f"{url}/api/tokens").respond(json=load("npm_token.json"))
         router.get(f"{url}/api/nginx/proxy-hosts").respond(json=[])
@@ -194,3 +194,28 @@ async def test_verify_tls_disabled_uses_own_client() -> None:
         async with make_api_client(c) as client:
             out = await NpmCollector(c, client).collect()
     assert any("verification is disabled" in w for w in out.warnings)
+
+
+@pytest.mark.parametrize("url", ["http://npm.example.com:81", "http://203.0.113.5:81"])
+async def test_plain_http_to_public_host_is_refused_by_default(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    monkeypatch.setenv("NPM_URL", url)
+    c = cfg()
+    with respx.mock(assert_all_called=False) as router:
+        tokens = router.post(f"{url}/api/tokens").respond(json=load("npm_token.json"))
+        async with make_api_client(c) as client:
+            with pytest.raises(CollectorError, match="allow_insecure_http"):
+                await NpmCollector(c, client).collect()
+        assert not tokens.called  # credentials never left the machine
+
+
+async def test_plain_http_to_lan_host_needs_no_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NPM_URL", "http://192.168.1.5:81")
+    c = cfg()
+    with respx.mock() as router:
+        router.post("http://192.168.1.5:81/api/tokens").respond(json=load("npm_token.json"))
+        router.get("http://192.168.1.5:81/api/nginx/proxy-hosts").respond(json=[])
+        async with make_api_client(c) as client:
+            out = await NpmCollector(c, client).collect()
+    assert out.warnings == []

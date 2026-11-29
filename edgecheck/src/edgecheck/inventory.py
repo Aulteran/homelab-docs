@@ -7,7 +7,7 @@ from fnmatch import fnmatchcase
 from typing import TYPE_CHECKING
 
 from edgecheck.collectors.base import KEPT_RECORD_TYPES, CollectorOutput, normalize_name
-from edgecheck.models import Host, Inventory
+from edgecheck.models import Host, Inventory, is_valid_hostname
 
 if TYPE_CHECKING:
     from edgecheck.config import EdgecheckConfig
@@ -21,11 +21,26 @@ def _matches(name: str, patterns: list[str]) -> bool:
     return any(fnmatchcase(name, p.strip().lower()) for p in patterns)
 
 
-def build_inventory(outputs: Iterable[CollectorOutput], cfg: EdgecheckConfig) -> Inventory:
+def build_inventory(
+    outputs: Iterable[CollectorOutput],
+    cfg: EdgecheckConfig,
+    warnings: list[str] | None = None,
+) -> Inventory:
+    """Merge collector outputs into hosts; names that are not valid DNS names are dropped.
+
+    A dropped name adds one summary warning to ``warnings`` (the name itself is not echoed).
+    """
     domains = [normalize_name(d) for d in cfg.domains]
+    invalid = 0
 
     def keep(name: str) -> bool:
-        if not name or not _within(name, domains):
+        nonlocal invalid
+        if not name:
+            return False
+        if not is_valid_hostname(name):
+            invalid += 1
+            return False
+        if not _within(name, domains):
             return False
         if cfg.include and not _matches(name, cfg.include):
             return False
@@ -67,6 +82,9 @@ def build_inventory(outputs: Iterable[CollectorOutput], cfg: EdgecheckConfig) ->
         host.sources.add("static")
         if sh.expect_proxied is not None:
             host.expect_proxied = sh.expect_proxied
+
+    if invalid and warnings is not None:
+        warnings.append(f"skipped {invalid} name(s) that are not valid DNS hostnames")
 
     for host in hosts.values():
         host.records.sort(key=lambda r: (r.type, r.content, r.source))

@@ -95,7 +95,8 @@ async def test_home_ip_is_critical() -> None:
     h = host_with("app.example.com", rec("app.example.com", ORIGIN))
     (f,) = await origin(h, probe=False, policy={"home_ips": [ORIGIN]})
     assert f.severity is Severity.CRITICAL
-    assert "home IP" in f.message
+    assert "home" not in f.message.lower()  # message must not reveal the IP is a home IP
+    assert "IP policy" in f.message
 
 
 async def test_home_ip_from_env_is_critical(monkeypatch: pytest.MonkeyPatch) -> None:

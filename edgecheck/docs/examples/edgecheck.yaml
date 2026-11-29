@@ -20,6 +20,7 @@ sources:
     identity_env: NPM_IDENTITY
     secret_env: NPM_SECRET
     verify_tls: true
+    allow_insecure_http: false        # true permits http:// to a non-local NPM (not advised)
   static:
     hosts: []
     # - name: app.example.com

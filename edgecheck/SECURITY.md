@@ -40,6 +40,16 @@ Out of scope:
   then rely on that connection for trust;
 - denial of service through very large inputs on your own machine.
 
+## How reports and probes are kept safe
+
+- Reports contain origin IPs; `--redact-ips` masks every IP literal in every output format. The
+  example workflow never writes a step summary and scopes the token to the scanning step.
+- Live probes connect only to publicly routable addresses; loopback, private, link-local,
+  multicast and reserved DNS answers (including IPv4-mapped and NAT64 forms) are never probed.
+- Text that comes from remote servers or NPM is stripped of control characters, escape sequences
+  and bidi overrides, and length-capped, before it can reach a terminal or report.
+- Unexpected errors are reported by exception type only, and tracebacks never show local variables.
+
 ## How credentials are handled
 
 - Tokens and passwords are read from environment variables or a token file named in the config. They
