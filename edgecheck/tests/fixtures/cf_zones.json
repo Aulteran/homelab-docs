@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "errors": [],
+  "result": [
+    {
+      "id": "zone-example-com",
+      "name": "example.com"
+    },
+    {
+      "id": "zone-example-net",
+      "name": "example.net"
+    }
+  ],
+  "result_info": {
+    "page": 1,
+    "per_page": 50,
+    "total_pages": 1
+  }
+}

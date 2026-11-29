@@ -1,0 +1,43 @@
+{
+  "success": true,
+  "errors": [],
+  "result": [
+    {
+      "id": "r5",
+      "type": "AAAA",
+      "name": "media.example.com",
+      "content": "2001:db8::7",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "id": "r6",
+      "type": "CNAME",
+      "name": "ddns.example.com",
+      "content": "Home.Example.net.",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "id": "r7",
+      "type": "A",
+      "name": "*.example.com",
+      "content": "192.0.2.5",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "id": "r8",
+      "type": "MX",
+      "name": "example.com",
+      "content": "mail.example.com",
+      "proxied": false,
+      "ttl": 1
+    }
+  ],
+  "result_info": {
+    "page": 2,
+    "per_page": 100,
+    "total_pages": 2
+  }
+}

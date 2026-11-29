@@ -11,3 +11,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add pydantic models, YAML config loader, accepted-risk baseline and secret redaction.
 - Add bundled Cloudflare IP ranges, IP classification, probe protocols and recording test fakes.
 - Add real DNS (dnspython), TLS (ssl), HTTP (httpx) and TCP probes plus a throttled, memoizing `CachedProbes` wrapper.
+- Add Cloudflare DNS, Nginx Proxy Manager and static collectors, `make_api_client`, and `build_inventory` (domain boundary, include/exclude globs).
